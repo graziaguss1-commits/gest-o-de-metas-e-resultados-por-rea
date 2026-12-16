@@ -30,6 +30,7 @@ export type Database = {
           prazo: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           area: string
           concluida?: boolean
@@ -77,6 +78,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           custo_estimado_usd?: number
@@ -133,6 +135,7 @@ export type Database = {
           user_id: string
           vault_secret_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -174,6 +177,7 @@ export type Database = {
           whatsapp_desvio_threshold: number
           whatsapp_resumo_semanal: boolean
         }
+        ComputedFields: never
         Insert: {
           capacidade_diaria_minutos?: number
           evolution_base_url?: string | null
@@ -221,6 +225,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           connection_key_ciphertext: string
           connector_id: string
@@ -250,6 +255,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data: string
@@ -284,6 +290,7 @@ export type Database = {
           user_id: string
           versao_minima: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data: string
@@ -322,6 +329,7 @@ export type Database = {
           tom: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           contexto?: string
@@ -364,6 +372,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cancelado?: boolean
           compromisso_id: string
@@ -416,6 +425,7 @@ export type Database = {
           titulo: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           area?: string
           concluido?: boolean
@@ -454,6 +464,7 @@ export type Database = {
           nome: string
           valor: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           nome: string
@@ -477,6 +488,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data: string
@@ -518,6 +530,7 @@ export type Database = {
           webhook_resource_id: string | null
           webhook_token: string | null
         }
+        ComputedFields: never
         Insert: {
           calendar_id?: string
           calendar_timezone?: string | null
@@ -572,6 +585,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           agendamento_id?: string | null
           created_at?: string
@@ -620,6 +634,7 @@ export type Database = {
           state_hash: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at: string
@@ -644,6 +659,7 @@ export type Database = {
           id: string
           meta_id: string
         }
+        ComputedFields: never
         Insert: {
           autor_id?: string | null
           conteudo: string
@@ -685,6 +701,7 @@ export type Database = {
           updated_at: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -731,6 +748,7 @@ export type Database = {
           observacao: string | null
           valor: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data_lancamento: string
@@ -775,6 +793,7 @@ export type Database = {
           meta_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           adicionado_por?: string | null
           created_at?: string
@@ -828,6 +847,7 @@ export type Database = {
           valor_alvo: number
           valor_atual: number
         }
+        ComputedFields: never
         Insert: {
           area: string
           arquivada_em?: string | null
@@ -890,6 +910,7 @@ export type Database = {
           nome: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           canal?: string
@@ -933,6 +954,7 @@ export type Database = {
           user_id: string
           wins: string
         }
+        ComputedFields: never
         Insert: {
           complementary_ids?: string[]
           created_at?: string
@@ -990,6 +1012,7 @@ export type Database = {
           unidade: string
           versao_minima: string | null
         }
+        ComputedFields: never
         Insert: {
           concluida?: boolean
           created_at?: string
@@ -1062,6 +1085,7 @@ export type Database = {
           titulo: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           criado_por?: string | null
@@ -1106,6 +1130,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data: string
@@ -1138,6 +1163,7 @@ export type Database = {
           status: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           company?: string | null
@@ -1172,6 +1198,7 @@ export type Database = {
           updated_at: string | null
           value: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string | null
@@ -1200,6 +1227,7 @@ export type Database = {
           tarefa_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           criado_por?: string | null
@@ -1253,6 +1281,7 @@ export type Database = {
           tempo_real_minutos: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           agendamento_id?: string | null
           created_at?: string
@@ -1301,6 +1330,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1326,6 +1356,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data: string
@@ -1359,6 +1390,7 @@ export type Database = {
           tipo: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string
           destino_mascarado?: string | null
@@ -1410,6 +1442,7 @@ export type Database = {
           valor_alvo: number | null
           valor_atual: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -1444,10 +1477,13 @@ export type Database = {
         Returns: string
       }
       delete_own_api_key: { Args: { p_service_name: string }; Returns: boolean }
-      ensure_auth_trigger: { Args: never; Returns: Json }
-      get_handle_new_user_def: { Args: never; Returns: string }
+      ensure_auth_trigger: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_handle_new_user_def: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_team_directory: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_url: string
           full_name: string
@@ -1461,7 +1497,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_active_member: { Args: never; Returns: boolean }
+      is_active_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_meta_responsavel: {
         Args: { p_meta_id: string; p_user_id?: string }
         Returns: boolean
@@ -1472,7 +1508,10 @@ export type Database = {
         Returns: string
       }
       read_vault_secret: { Args: { p_key: string }; Returns: string }
-      recalcular_status_metas: { Args: never; Returns: number }
+      recalcular_status_metas: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       release_google_calendar_sync_lock: {
         Args: { _user_id: string }
         Returns: undefined
