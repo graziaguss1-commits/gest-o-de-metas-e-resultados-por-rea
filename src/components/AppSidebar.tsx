@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { ClipboardList, CalendarCheck, Sun, HelpCircle, LayoutDashboard, LogOut, Plus, Settings, Target } from "lucide-react";
+import { ClipboardList, CalendarCheck, Siren, Sun, HelpCircle, LayoutDashboard, LogOut, Plus, Settings, Target } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,11 @@ export function AppSidebar({ onLancarResultado }: { onLancarResultado?: () => vo
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
   const { signOut, profile, isAdmin } = useAuth();
-  // Fase 1 da simplificação: quatro telas no menu. As rotas antigas
-  // continuam acessíveis por link direto, só saíram da navegação.
+  // Menu simples: Hoje, Urgentes fora da meta, Semana, Metas e Revisão.
+  // As rotas antigas continuam acessíveis por link direto.
   const items: NavItem[] = [
     { title: "Hoje", url: "/", icon: Sun },
+    { title: "Urgentes", url: "/acoes", icon: Siren },
     { title: "Semana", url: "/planejamento-semanal", icon: CalendarCheck },
     { title: "Metas 2027", url: "/metas", icon: Target },
     { title: "Revisão", url: "/resumo-semanal", icon: ClipboardList },
