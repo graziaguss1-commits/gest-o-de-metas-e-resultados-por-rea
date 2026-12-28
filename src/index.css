@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Fraunces:opsz,wght@9..144,300;9..144,400&family=JetBrains+Mono:wght@400;600;700&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,8 +6,8 @@
 
 @layer base {
   :root {
-    --background: 30 33% 97%;
-    --foreground: 19 33% 9%;
+    --background: 240 7% 97%;
+    --foreground: 240 5% 11%;
     --card: 0 0% 100%;
     --card-foreground: 19 33% 9%;
     --popover: 0 0% 100%;
@@ -17,7 +17,7 @@
     --secondary: 31 25% 89%;
     --secondary-foreground: 18 35% 16%;
     --muted: 31 25% 92%;
-    --muted-foreground: 20 10% 42%;
+    --muted-foreground: 240 4% 41%;
     /* 40% de luminosidade dá 4,9:1 com texto branco; 46% dava 3,86:1 e
        reprovava no mínimo de contraste para texto de 14px. */
     --accent: 28 57% 40%;
@@ -28,18 +28,18 @@
     --success-foreground: 0 0% 100%;
     --warning: 39 82% 43%;
     --warning-foreground: 0 0% 100%;
-    --border: 32 24% 87%;
-    --input: 32 24% 87%;
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
     --ring: 28 57% 46%;
     --radius: 0.75rem;
     --progress-active: 14 33% 27%;
-    --sidebar-background: 18 38% 16%;
-    --sidebar-foreground: 30 33% 97%;
+    --sidebar-background: 22 24% 39%;
+    --sidebar-foreground: 24 53% 93%;
     --sidebar-primary: 28 57% 46%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 14 33% 27%;
+    --sidebar-accent: 22 24% 45%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 15 30% 22%;
+    --sidebar-border: 22 24% 45%;
     --sidebar-ring: 28 57% 46%;
     --brand-primary: #5C3D2E;
     --brand-primary-soft: #F1E8E3;
@@ -91,6 +91,31 @@
   .chip-status-verde { background-color: var(--color-green-bg); color: var(--color-green); }
   .chip-status-amarelo { background-color: var(--color-amber-bg); color: var(--color-amber); }
   .chip-status-vermelho { background-color: var(--color-red-bg); color: var(--color-red); }
+
+  /* Visual premium da aba Urgentes. Escopo fechado nesta pagina ate a
+     aprovacao dela; as demais abas mantem o padrao atual. */
+  .urgentes-premium { position: relative; isolation: isolate; overflow-x: clip; font-family: 'Manrope', system-ui, sans-serif; color: #1C1C1E; }
+  .urgentes-premium::before { content: ''; position: absolute; top: -32px; right: 0; width: min(520px, 90vw); height: 340px; z-index: -1; pointer-events: none; background: radial-gradient(circle at top right, rgba(255,158,122,.30), rgba(255,158,122,0) 65%); }
+  .urgentes-premium h1, .urgentes-premium h2, .urgentes-premium h3 { font-family: 'Fraunces', Georgia, serif; font-weight: 350; letter-spacing: -.01em; }
+  .urgentes-eyebrow, .urgentes-label, .urgentes-tag { font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .14em; }
+  .urgentes-number { font-family: 'JetBrains Mono', monospace; }
+  .urgentes-card { background: #FFFFFF; border: 1px solid rgba(20,20,24,.08); border-radius: 20px; box-shadow: 0 10px 30px rgba(20,20,30,.07); }
+  .urgentes-task { border-radius: 18px; }
+  .urgentes-task-first { border-color: rgba(242,107,58,.55); box-shadow: 0 10px 30px rgba(20,20,30,.07), 0 0 0 1px rgba(242,107,58,.35); }
+  .urgentes-tag { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 10px; font-size: 10px; font-weight: 700; line-height: 1.4; }
+  .urgentes-field { height: 48px; border-radius: 12px; border-color: rgba(20,20,24,.14); background: #FFFFFF; font-family: 'Manrope', system-ui, sans-serif; }
+  .urgentes-field:focus-visible { border-color: rgba(242,107,58,.65); box-shadow: 0 0 0 3px rgba(255,158,122,.28); }
+  .urgentes-primary { background: linear-gradient(135deg, #FF9E7A, #F26B3A); color: #1C0F07 !important; box-shadow: 0 10px 24px rgba(242,107,58,.28); }
+  .urgentes-primary:hover { filter: brightness(1.04); }
+  .urgentes-primary:disabled { box-shadow: none; }
+  .urgentes-check { display: grid; place-items: center; position: relative; color: #1C0F07; }
+  .urgentes-check::before { content: ''; position: absolute; inset: 8px; border-radius: 999px; border: 1.5px solid rgba(20,20,24,.35); background: #FFFFFF; transition: background .15s ease, border-color .15s ease; }
+  .urgentes-check:hover::before { border-color: rgba(242,107,58,.75); }
+  .urgentes-check[data-state='checked']::before { background: linear-gradient(135deg, #FF9E7A, #F26B3A); border-color: transparent; }
+  .urgentes-check svg { position: relative; z-index: 1; width: 16px; height: 16px; }
+  .urgentes-slider > span { height: 6px; background: rgba(20,20,24,.10); }
+  .urgentes-slider > span > span { background: linear-gradient(90deg, #FF9E7A, #F26B3A); }
+  .urgentes-slider [role='slider'] { width: 24px !important; height: 24px !important; border: 2px solid #F26B3A !important; background: #FFFFFF !important; box-shadow: 0 4px 14px rgba(242,107,58,.35); }
 }
 
 :where(button.bg-primary, button.bg-primary *, a.bg-primary, a.bg-primary *, .brand-button, .brand-button *) { color: #FFFFFF !important; }
