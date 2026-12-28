@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CalendarClock, CheckCircle2, Plus, Siren } from "lucide-react";
+import { CalendarClock, CheckCircle2, GraduationCap, Plus, Siren, Stethoscope, UserRound } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,15 +33,15 @@ const AREAS = ["Clínica", "Mentoria", "Pessoal"];
 
 const EISENHOWER_STYLE: Record<QuadranteEisenhowerId, { color: string; soft: string }> = {
   "fazer-agora": { color: "var(--color-red)", soft: "var(--color-red-bg)" },
-  agendar: { color: "var(--brand-navy)", soft: "var(--brand-navy-soft)" },
+  agendar: { color: "#7A5C4D", soft: "#F7ECE5" },
   delegar: { color: "var(--color-amber)", soft: "var(--color-amber-bg, var(--brand-accent-soft))" },
   "eliminar-ou-reavaliar": { color: "var(--muted-foreground)", soft: "var(--muted)" },
 };
 
 const IMPACTO_STYLE: Record<QuadranteImpactoEsforcoId, { color: string; soft: string }> = {
   "fazer-primeiro": { color: "var(--color-green)", soft: "var(--color-green-bg)" },
-  planejar: { color: "var(--brand-navy)", soft: "var(--brand-navy-soft)" },
-  encaixar: { color: "var(--brand-accent)", soft: "var(--brand-accent-soft)" },
+  planejar: { color: "#7A5C4D", soft: "#F7ECE5" },
+  encaixar: { color: "#C2410C", soft: "#FFF0E8" },
   reavaliar: { color: "var(--color-red)", soft: "var(--color-red-bg)" },
 };
 
@@ -50,9 +50,15 @@ type VisaoUrgentes = "lista" | "eisenhower" | "impacto-esforco";
 const PRAZO_STYLE: Record<string, { color: string; soft: string }> = {
   atrasado: { color: "var(--color-red)", soft: "var(--color-red-bg)" },
   hoje: { color: "var(--color-amber)", soft: "var(--color-amber-bg, var(--brand-accent-soft))" },
-  amanha: { color: "var(--brand-primary)", soft: "var(--brand-primary-soft)" },
-  futuro: { color: "var(--brand-navy)", soft: "var(--brand-navy-soft)" },
+  amanha: { color: "#C2410C", soft: "#FFF0E8" },
+  futuro: { color: "#66666D", soft: "#F1F1F3" },
   "sem-prazo": { color: "var(--muted-foreground)", soft: "var(--muted)" },
+};
+
+const AREA_STYLE: Record<string, { color: string; soft: string; icon: typeof Stethoscope }> = {
+  "Clínica": { color: "#2F7D5B", soft: "rgba(47,125,91,.12)", icon: Stethoscope },
+  Mentoria: { color: "#C2410C", soft: "rgba(242,107,58,.13)", icon: GraduationCap },
+  Pessoal: { color: "#7A5C4D", soft: "rgba(122,92,77,.13)", icon: UserRound },
 };
 
 export default function ActionsPage() {
@@ -66,41 +72,45 @@ export default function ActionsPage() {
   const atrasados = abertos.filter((a) => prazoEmPalavras(a.prazo).estado === "atrasado").length;
   const paraHoje = abertos.filter((a) => prazoEmPalavras(a.prazo).estado === "hoje").length;
 
-  const linha = (action: ActionItem) => {
+  const linha = (action: ActionItem, destaque = false) => {
     const prazo = prazoEmPalavras(action.prazo);
     const style = PRAZO_STYLE[prazo.estado];
     const quadrante = quadranteEisenhower(action);
     const quadranteStyle = EISENHOWER_STYLE[quadrante.id];
+    const areaStyle = AREA_STYLE[action.area] ?? AREA_STYLE.Pessoal;
+    const AreaIcon = areaStyle.icon;
     return (
       <div
         key={action.id}
-        className={`flex items-start gap-3 p-4 ${action.concluida ? "opacity-50" : ""}`}
-        style={
-          !action.concluida && (prazo.estado === "atrasado" || prazo.estado === "hoje")
-            ? { background: style.soft }
-            : undefined
-        }
+        className={`urgentes-card urgentes-task flex flex-wrap items-center gap-x-2 gap-y-2 p-3 sm:flex-nowrap sm:gap-3 sm:p-4 ${destaque ? "urgentes-task-first" : ""} ${action.concluida ? "opacity-50" : ""}`}
       >
         <Checkbox
           checked={action.concluida}
           onCheckedChange={(v) => toggle.mutate({ id: action.id, concluida: v === true })}
-          className="mt-0.5"
+          className="urgentes-check h-11 w-11 shrink-0 rounded-full border-0 bg-transparent data-[state=checked]:bg-transparent data-[state=checked]:text-[#1C0F07]"
           aria-label={`Concluir ${action.descricao}`}
         />
-        <div className="min-w-0 flex-1">
-          <div className={`text-sm font-semibold ${action.concluida ? "line-through" : ""}`}>
+        <span
+          className="hidden h-11 w-11 shrink-0 place-items-center rounded-[12px] min-[420px]:grid"
+          style={{ color: areaStyle.color, background: areaStyle.soft }}
+          aria-hidden="true"
+        >
+          <AreaIcon className="h-5 w-5" strokeWidth={1.5} />
+        </span>
+        <div className="min-w-0 flex-1 basis-40">
+          <div className={`text-[15px] font-bold leading-snug text-[#1C1C1E] ${action.concluida ? "line-through" : ""}`}>
             {action.descricao}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>{action.area}</span>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#66666D]">
+            <span className="font-semibold">{action.area}</span>
             <span
-              className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+              className="urgentes-tag"
               style={{ color: style.color, background: style.soft }}
             >
               {prazo.texto}
             </span>
             <span
-              className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+              className="urgentes-tag"
               style={{ color: quadranteStyle.color, background: quadranteStyle.soft }}
               title={`Matriz de Eisenhower: ${quadrante.detalhe}`}
             >
@@ -108,39 +118,43 @@ export default function ActionsPage() {
             </span>
             {ehPrioridadeMaxima(action) && (
               <span
-                className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-                style={{ color: "var(--color-green)", background: "var(--color-green-bg)" }}
+                className="urgentes-tag"
+                style={{ color: "#C2410C", background: "#FFE9DE" }}
                 title="Alto impacto e baixo esforço: fazer primeiro"
               >
                 Prioridade máxima
               </span>
             )}
             {action.data_agendada && action.hora_inicio && (
-              <span>
+              <span className="urgentes-number text-[11px]">
                 na semana:{" "}
                 {new Date(`${action.data_agendada}T12:00:00`).toLocaleDateString("pt-BR")} às{" "}
                 {action.hora_inicio.slice(0, 5)}
               </span>
             )}
           </div>
-          {!action.concluida && (
-            <Button size="sm" variant="ghost" className="mt-2 h-7 px-2 text-xs" onClick={() => setAgendar(action)}>
-              <CalendarClock className="mr-1.5 h-3.5 w-3.5" />
-              {action.data_agendada ? "Mudar na semana" : "Colocar na semana"}
-            </Button>
-          )}
         </div>
+        {!action.concluida && (
+          <Button
+            variant="outline"
+            className="ml-auto min-h-11 shrink-0 rounded-[12px] border-[rgba(20,20,24,0.14)] bg-white px-3 text-xs font-bold text-[#C2410C] hover:bg-[#FFF3EC] hover:text-[#C2410C] sm:px-4"
+            onClick={() => setAgendar(action)}
+          >
+            <CalendarClock className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+            {action.data_agendada ? "Mudar na semana" : "Colocar na semana"}
+          </Button>
+        )}
       </div>
     );
   };
 
   return (
     <AppShell>
-      <div className="performance-page space-y-6">
+      <div className="performance-page urgentes-premium space-y-6 pb-4">
         <header>
-          <div className="eyebrow mb-2">FORA DA META, MAS URGENTE</div>
-          <h1 className="font-display text-3xl font-semibold">Urgentes fora da meta</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <div className="urgentes-eyebrow mb-2 text-[11px] font-semibold text-[#C2410C]">FORA DA META, MAS URGENTE</div>
+          <h1 className="text-4xl font-light text-[#1C1C1E] md:text-5xl">Urgentes fora da meta</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#66666D]">
             O que não está em nenhuma meta, mas precisa resolver. Anote aqui para tirar da cabeça,
             resolva um por vez e coloque na semana sem passar de 70% do dia planejado.
           </p>
@@ -148,14 +162,14 @@ export default function ActionsPage() {
             <p className="mt-2 text-sm font-semibold">
               {atrasados > 0 && <span style={{ color: "var(--color-red)" }}>{atrasados} atrasado{atrasados > 1 ? "s" : ""}</span>}
               {atrasados > 0 && paraHoje > 0 && " · "}
-              {paraHoje > 0 && <span>{paraHoje} para hoje</span>}
+              {paraHoje > 0 && <span className="text-[#C2410C]">{paraHoje} para hoje</span>}
             </p>
           )}
         </header>
 
         <CadastroRapido onCreated={setAgendar} />
 
-        <div className="inline-flex flex-wrap rounded-xl border bg-card p-1" role="tablist" aria-label="Visões de urgentes">
+        <div className="flex w-full flex-wrap gap-1 rounded-[14px] border border-[rgba(20,20,24,0.08)] bg-white p-1 shadow-[0_10px_30px_rgba(20,20,30,0.07)] sm:inline-flex sm:w-auto" role="tablist" aria-label="Visões de urgentes">
           {(
             [
               ["lista", "Lista"],
@@ -169,7 +183,8 @@ export default function ActionsPage() {
               size="sm"
               role="tab"
               aria-selected={visao === valor}
-              variant={visao === valor ? "default" : "ghost"}
+              variant="ghost"
+              className={`min-h-11 flex-1 whitespace-normal rounded-[10px] px-3 text-[13px] font-bold leading-tight sm:flex-none sm:px-5 sm:text-sm ${visao === valor ? "bg-[#1C1C1E] text-white hover:bg-[#1C1C1E] hover:text-white" : "text-[#66666D] hover:bg-[#F7F7F8] hover:text-[#1C1C1E]"}`}
               onClick={() => setVisao(valor)}
             >
               {rotulo}
@@ -182,35 +197,35 @@ export default function ActionsPage() {
 
         <section>
           <div className="mb-3">
-            <h2 className="font-display text-xl font-semibold">Para resolver</h2>
-            <p className="text-xs text-muted-foreground">
+            <h2 className="text-2xl font-light text-[#1C1C1E]">Para resolver</h2>
+            <p className="mt-1 text-sm leading-relaxed text-[#66666D]">
               Atrasado e de hoje primeiro. Depois, alto impacto e baixo esforço sobe na frente.
               Antes de assumir, pergunte: dá para delegar?
             </p>
           </div>
-          <div className="performance-card overflow-hidden">
-            {isLoading ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">Carregando...</div>
-            ) : abertos.length === 0 ? (
-              <div className="flex flex-col items-center p-10 text-center">
-                <CheckCircle2 className="mb-3 h-8 w-8 text-[var(--color-green)]" />
-                <h3 className="font-display text-lg font-semibold">Nada urgente aberto</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Quando aparecer algo fora da meta que não pode esperar, anote no campo acima.
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y">{abertos.map(linha)}</div>
-            )}
-          </div>
+          {isLoading ? (
+            <div className="urgentes-card p-8 text-center text-sm text-[#66666D]">Carregando...</div>
+          ) : abertos.length === 0 ? (
+            <div className="urgentes-card flex flex-col items-center p-10 text-center">
+              <span className="mb-3 grid h-11 w-11 place-items-center rounded-[12px] bg-[rgba(47,125,91,0.12)] text-[#2F7D5B]">
+                <CheckCircle2 className="h-5 w-5" strokeWidth={1.5} />
+              </span>
+              <h3 className="text-xl font-light text-[#1C1C1E]">Nada urgente aberto</h3>
+              <p className="mt-1 text-sm text-[#66666D]">
+                Quando aparecer algo fora da meta que não pode esperar, anote no campo acima.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">{abertos.map((action, indice) => linha(action, indice === 0))}</div>
+          )}
         </section>
 
         {concluidos.length > 0 && (
-          <details className="performance-card overflow-hidden">
-            <summary className="cursor-pointer p-4 text-sm font-semibold">
+          <details className="urgentes-card overflow-hidden">
+            <summary className="flex min-h-11 cursor-pointer items-center px-5 py-3 text-sm font-bold text-[#1C1C1E]">
               Concluídos ({concluidos.length})
             </summary>
-            <div className="divide-y border-t">{concluidos.map(linha)}</div>
+            <div className="space-y-3 border-t border-[rgba(20,20,24,0.08)] bg-[#F7F7F8]/70 p-3 sm:p-4">{concluidos.map((action) => linha(action))}</div>
           </details>
         )}
 
@@ -220,8 +235,8 @@ export default function ActionsPage() {
         {visao === "eisenhower" && (
         <section>
           <div className="mb-3">
-            <h2 className="font-display text-xl font-semibold">Matriz de Eisenhower</h2>
-            <p className="text-xs text-muted-foreground">
+            <h2 className="text-2xl font-light text-[#1C1C1E]">Matriz de Eisenhower</h2>
+            <p className="mt-1 text-sm leading-relaxed text-[#66666D]">
               Regra simples: importante é o que você marca como importante no cadastro. Urgente é
               prazo atrasado, hoje ou amanhã. Sem prazo não é urgente até você dar um prazo.
             </p>
@@ -233,26 +248,26 @@ export default function ActionsPage() {
               );
               const style = EISENHOWER_STYLE[quadrante.id];
               return (
-                <div key={quadrante.id} className="performance-card overflow-hidden">
-                  <div className="p-4" style={{ background: style.soft }}>
+                <div key={quadrante.id} className="urgentes-card overflow-hidden">
+                  <div className="p-5" style={{ background: style.soft }}>
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display text-lg font-semibold" style={{ color: style.color }}>
+                      <h3 className="text-xl font-light" style={{ color: style.color }}>
                         {quadrante.label}
                       </h3>
                       <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                        className="urgentes-tag"
                         style={{ color: style.color, background: "var(--card)" }}
                       >
                         {itens.length}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs font-medium">{quadrante.detalhe}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{quadrante.orientacao}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#66666D]">{quadrante.orientacao}</p>
                   </div>
                   {itens.length === 0 ? (
-                    <p className="p-4 text-xs text-muted-foreground">Nada aqui agora.</p>
+                    <p className="p-5 text-sm text-[#66666D]">Nada aqui agora.</p>
                   ) : (
-                    <div className="divide-y">{itens.map(linha)}</div>
+                    <div className="space-y-3 p-3 sm:p-4">{itens.map((action) => linha(action))}</div>
                   )}
                 </div>
               );
@@ -265,8 +280,8 @@ export default function ActionsPage() {
         {visao === "impacto-esforco" && (
         <section>
           <div className="mb-3">
-            <h2 className="font-display text-xl font-semibold">Matriz impacto x esforço</h2>
-            <p className="text-xs text-muted-foreground">
+            <h2 className="text-2xl font-light text-[#1C1C1E]">Matriz impacto x esforço</h2>
+            <p className="mt-1 text-sm leading-relaxed text-[#66666D]">
               Sempre priorize alto impacto e baixo esforço. Esse quadrante vem primeiro, ordenado
               por maior impacto e menor esforço.
             </p>
@@ -281,29 +296,29 @@ export default function ActionsPage() {
               return (
                 <div
                   key={quadrante.id}
-                  className="performance-card overflow-hidden"
-                  style={destaque ? { outline: `2px solid ${style.color}`, outlineOffset: "-2px" } : undefined}
+                  className="urgentes-card overflow-hidden"
+                  style={destaque ? { outline: "1.5px solid rgba(242,107,58,.60)", outlineOffset: "-1.5px" } : undefined}
                 >
-                  <div className="p-4" style={{ background: style.soft }}>
+                  <div className="p-5" style={{ background: style.soft }}>
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display text-lg font-semibold" style={{ color: style.color }}>
+                      <h3 className="text-xl font-light" style={{ color: style.color }}>
                         {quadrante.label}
                         {destaque && " · prioridade máxima"}
                       </h3>
                       <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                        className="urgentes-tag"
                         style={{ color: style.color, background: "var(--card)" }}
                       >
                         {itens.length}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs font-medium">{quadrante.detalhe}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{quadrante.orientacao}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#66666D]">{quadrante.orientacao}</p>
                   </div>
                   {itens.length === 0 ? (
-                    <p className="p-4 text-xs text-muted-foreground">Nada aqui agora.</p>
+                    <p className="p-5 text-sm text-[#66666D]">Nada aqui agora.</p>
                   ) : (
-                    <div className="divide-y">{itens.map(linha)}</div>
+                    <div className="space-y-3 p-3 sm:p-4">{itens.map((action) => linha(action))}</div>
                   )}
                 </div>
               );
@@ -358,20 +373,22 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
   };
 
   return (
-    <section className="performance-card p-4 md:p-6">
-      <div className="flex items-center gap-2">
-        <Siren className="h-5 w-5 text-[var(--color-red)]" />
-        <h2 className="font-display text-lg font-semibold">Anotar um urgente</h2>
+    <section className="urgentes-card p-5 md:p-7">
+      <div className="flex items-center gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[rgba(242,107,58,0.13)] text-[#C2410C]" aria-hidden="true">
+          <Siren className="h-5 w-5" strokeWidth={1.5} />
+        </span>
+        <h2 className="text-2xl font-light text-[#1C1C1E]">Anotar um urgente</h2>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-2 text-sm leading-relaxed text-[#66666D]">
         Descrição, prazo e uma pergunta: é importante? Primeiro passo de 2 minutos: escrever aqui já tira da cabeça.
       </p>
-      <div className="mt-4 grid gap-3 md:grid-cols-[1fr_160px_160px]">
+      <div className="mt-5 grid gap-4 md:grid-cols-[1fr_160px_160px]">
         <div>
-          <Label htmlFor="urgente-descricao">O que precisa resolver?</Label>
+          <Label htmlFor="urgente-descricao" className="urgentes-label text-[11px] font-semibold text-[#66666D]">O que precisa resolver?</Label>
           <Input
             id="urgente-descricao"
-            className="mt-2"
+            className="urgentes-field mt-2 px-4 text-[15px]"
             value={descricao}
             onChange={(e) => setDescricao(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submit(false)}
@@ -379,9 +396,9 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
           />
         </div>
         <div>
-          <Label>Área</Label>
+          <Label className="urgentes-label text-[11px] font-semibold text-[#66666D]">Área</Label>
           <Select value={area} onValueChange={setArea}>
-            <SelectTrigger className="mt-2">
+            <SelectTrigger className="urgentes-field mt-2 px-4 text-[15px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -394,23 +411,24 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
           </Select>
         </div>
         <div>
-          <Label htmlFor="urgente-prazo">Prazo</Label>
+          <Label htmlFor="urgente-prazo" className="urgentes-label text-[11px] font-semibold text-[#66666D]">Prazo</Label>
           <Input
             id="urgente-prazo"
             type="date"
-            className="mt-2"
+            className="urgentes-field urgentes-number mt-2 px-4 text-[15px]"
             value={prazo}
             onChange={(e) => setPrazo(e.target.value)}
           />
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <span className="text-sm font-medium">É importante?</span>
-        <div className="inline-flex rounded-xl border bg-card p-1" role="group" aria-label="É importante?">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <span className="text-sm font-bold text-[#1C1C1E]">É importante?</span>
+        <div className="inline-flex gap-1 rounded-[14px] border border-[rgba(20,20,24,0.08)] bg-white p-1" role="group" aria-label="É importante?">
           <Button
             type="button"
             size="sm"
-            variant={importante ? "default" : "ghost"}
+            variant="ghost"
+            className={`min-h-11 min-w-[76px] rounded-[10px] px-5 text-sm font-bold ${importante ? "bg-[#1C1C1E] text-white hover:bg-[#1C1C1E] hover:text-white" : "text-[#66666D] hover:bg-[#F7F7F8] hover:text-[#1C1C1E]"}`}
             aria-pressed={importante}
             onClick={() => setImportante(true)}
           >
@@ -419,7 +437,8 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
           <Button
             type="button"
             size="sm"
-            variant={!importante ? "default" : "ghost"}
+            variant="ghost"
+            className={`min-h-11 min-w-[76px] rounded-[10px] px-5 text-sm font-bold ${!importante ? "bg-[#1C1C1E] text-white hover:bg-[#1C1C1E] hover:text-white" : "text-[#66666D] hover:bg-[#F7F7F8] hover:text-[#1C1C1E]"}`}
             aria-pressed={!importante}
             onClick={() => setImportante(false)}
           >
@@ -427,46 +446,46 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
           </Button>
         </div>
         <span
-          className="rounded-full px-3 py-1 text-xs font-semibold"
+          className="rounded-full px-3 py-2 text-xs font-bold"
           style={{ color: quadranteStyle.color, background: quadranteStyle.soft }}
           aria-live="polite"
         >
           Cai em: {quadrantePrevisto.label} · {quadrantePrevisto.detalhe}
         </span>
       </div>
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
         <div>
-          <Label>Impacto: {impacto}</Label>
-          <Slider className="mt-2" value={[impacto]} min={0} max={10} step={1} onValueChange={(v) => setImpacto(v[0])} />
-          <p className="mt-1 text-xs text-muted-foreground">Impacto 6 ou mais conta como importante na Eisenhower.</p>
+          <Label className="flex items-baseline justify-between gap-3"><span className="urgentes-label text-[11px] font-semibold text-[#66666D]">Impacto:</span><span className="urgentes-number text-2xl font-bold text-[#C2410C]">{impacto}</span></Label>
+          <Slider className="urgentes-slider mt-1 h-11 cursor-pointer" value={[impacto]} min={0} max={10} step={1} onValueChange={(v) => setImpacto(v[0])} />
+          <p className="text-xs leading-relaxed text-[#66666D]">Impacto 6 ou mais conta como importante na Eisenhower.</p>
         </div>
         <div>
-          <Label>Esforço: {esforco}</Label>
-          <Slider className="mt-2" value={[esforco]} min={0} max={10} step={1} onValueChange={(v) => setEsforco(v[0])} />
-          <p className="mt-1 text-xs text-muted-foreground">Alto impacto e baixo esforço é prioridade máxima.</p>
+          <Label className="flex items-baseline justify-between gap-3"><span className="urgentes-label text-[11px] font-semibold text-[#66666D]">Esforço:</span><span className="urgentes-number text-2xl font-bold text-[#C2410C]">{esforco}</span></Label>
+          <Slider className="urgentes-slider mt-1 h-11 cursor-pointer" value={[esforco]} min={0} max={10} step={1} onValueChange={(v) => setEsforco(v[0])} />
+          <p className="text-xs leading-relaxed text-[#66666D]">Alto impacto e baixo esforço é prioridade máxima.</p>
         </div>
       </div>
       {prioridadeMaxima && (
         <p className="mt-3">
           <span
-            className="rounded-full px-3 py-1 text-xs font-semibold"
-            style={{ color: "var(--color-green)", background: "var(--color-green-bg)" }}
+            className="rounded-full px-3 py-2 text-xs font-bold"
+            style={{ color: "#C2410C", background: "#FFE9DE" }}
           >
             Prioridade máxima: alto impacto e baixo esforço
           </span>
         </p>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-3 text-xs leading-relaxed text-[#66666D]">
         O prazo define a urgência: atrasado, hoje ou amanhã é urgente. Sem prazo, não é urgente
         até você dar um prazo.
       </p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button className="brand-button" disabled={!descricao.trim() || create.isPending} onClick={() => submit(false)}>
-          <Plus className="mr-2 h-4 w-4" />
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Button variant="ghost" className="urgentes-primary min-h-12 rounded-[12px] px-6 text-sm font-extrabold" disabled={!descricao.trim() || create.isPending} onClick={() => submit(false)}>
+          <Plus className="mr-2 h-4 w-4" strokeWidth={1.75} />
           Anotar urgente
         </Button>
-        <Button variant="outline" disabled={!descricao.trim() || create.isPending} onClick={() => submit(true)}>
-          <CalendarClock className="mr-2 h-4 w-4" />
+        <Button variant="outline" className="min-h-12 rounded-[12px] border-[rgba(20,20,24,0.14)] bg-white px-5 text-sm font-bold text-[#1C1C1E] hover:bg-[#F7F7F8] hover:text-[#1C1C1E]" disabled={!descricao.trim() || create.isPending} onClick={() => submit(true)}>
+          <CalendarClock className="mr-2 h-4 w-4" strokeWidth={1.5} />
           Anotar e colocar na semana
         </Button>
       </div>
