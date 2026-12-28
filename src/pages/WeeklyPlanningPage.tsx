@@ -62,6 +62,7 @@ import {
 } from "@/lib/agenda";
 import type { Tarefa } from "@/lib/metas";
 import { toast } from "sonner";
+import { ordenarFilaSemana } from "@/lib/fase2";
 
 import { capacidadePlanejavel } from "@/lib/capacidade";
 import { emptyPlanningState, type PlanningState } from "@/lib/planejamento";
@@ -587,14 +588,18 @@ export default function WeeklyPlanningPage() {
     <AppShell>
       <div className="performance-page mx-auto max-w-5xl space-y-6">
         <header>
-          <div className="eyebrow mb-2">RITUAL DE DOMINGO</div>
-          <h1 className="font-display text-3xl font-semibold">
-            Planejamento semanal
-          </h1>
+          <div className="eyebrow mb-2">SEMANA UNIFICADA</div>
+          <h1 className="font-display text-3xl font-semibold">Semana</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Priorize pelo impacto, proteja os horários e execute o que move o
-            resultado.
+            Planejamento, planos, calendário e impacto x esforço em uma tela
+            só. Âncora mais fila: horário fixo só para o que depende de outra
+            pessoa ou de energia, e dentro de cada bloco a fila manda.
           </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline"><Link to="/planos">Planos e tarefas</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/calendario">Calendário</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/acoes">Urgentes fora da meta</Link></Button>
+          </div>
         </header>
 
         <WeekSelector
@@ -614,10 +619,37 @@ export default function WeeklyPlanningPage() {
           />
         </div>
 
+        <section className="rounded-2xl border bg-card p-4">
+          <h2 className="text-sm font-semibold">Fila da semana, âncora mais fila</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            A tarefa-mestra de cada dia entra primeiro. Se interromper, volte
+            para o próximo item da fila, sem refazer o dia inteiro. Alto
+            impacto e baixo esforço vem primeiro.
+          </p>
+          {selectedTasks.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Nenhuma ação escolhida ainda. Escolha na etapa Escolher por
+              impacto e a fila aparece aqui na ordem de execução.
+            </p>
+          ) : (
+            <ol className="mt-3 space-y-2">
+              {ordenarFilaSemana(selectedTasks).map((task, index) => (
+                <li key={task.id} className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+                  <span className="font-display font-semibold text-[var(--brand-accent)]">{index + 1}</span>
+                  <span className="min-w-0 flex-1 font-medium">{task.descricao}</span>
+                  <span className="text-[11px] text-muted-foreground">{task.plano}</span>
+                  <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-semibold">Impacto {task.impacto}</span>
+                  <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-semibold">Esforço {task.esforco}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+
         <div className="flex items-center overflow-x-auto rounded-xl border bg-card p-2">
           {/* "Priorizar" virou "Escolher": priorizar agora é o que se faz por
               dia, na etapa Agendar. A semana só decide o que entra. */}
-          {["Revisar", "Escolher", "Agendar", "Confirmar"].map(
+          {["Revisar", "Escolher por impacto", "Agendar âncoras", "Confirmar fila"].map(
             (label, index) => {
               const number = index + 1;
               const active = step === number;
