@@ -37,6 +37,8 @@ import {
 type Props = {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  /** Meta já escolhida ao abrir, quando o plano nasce da tela da meta. */
+  metaInicialId?: string | null;
 };
 
 type LinhaTarefa = {
@@ -75,18 +77,18 @@ const linhaVazia = (responsavelId = ""): LinhaTarefa => ({
   versaoMinima: "",
 });
 
-export function NovoPlanoModal({ open, onOpenChange }: Props) {
+export function NovoPlanoModal({ open, onOpenChange, metaInicialId }: Props) {
   const { data: metas = [] } = useMetas();
   const { user, profile } = useAuth();
   const create = useCreatePlano();
 
   const [titulo, setTitulo] = useState("");
-  const [metaId, setMetaId] = useState<string>("__none__");
+  const [metaId, setMetaId] = useState<string>(metaInicialId ?? "__none__");
   const [tarefas, setTarefas] = useState<LinhaTarefa[]>([linhaVazia()]);
 
   const reset = () => {
     setTitulo("");
-    setMetaId("__none__");
+    setMetaId(metaInicialId ?? "__none__");
     setTarefas([linhaVazia(user?.id ?? "")]);
   };
 
