@@ -33,6 +33,7 @@ import {
 import { useCreateMeta, useMembros, useUpdateMeta } from "@/hooks/useMetas";
 import { useAuth } from "@/hooks/useAuth";
 import { ResponsaveisPicker } from "@/components/shared/ResponsaveisPicker";
+import { montarDescricaoMeta, separarDescricaoMeta } from "@/lib/fase2";
 
 type Props = {
   open: boolean;
@@ -56,6 +57,8 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
   const [dataFim, setDataFim] = useState<string>("");
   const [isInverse, setIsInverse] = useState(false);
   const [metaAderencia, setMetaAderencia] = useState("80");
+  const [acaoSemanal, setAcaoSemanal] = useState("");
+  const [avancadosAbertos, setAvancadosAbertos] = useState(false);
 
   const { data: membros = [] } = useMembros();
   const { user } = useAuth();
@@ -70,7 +73,9 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
     if (meta) {
       const tipo = getMetricType(meta);
       setNome(meta.nome ?? "");
-      setDescricao(meta.descricao ?? "");
+      const partes = separarDescricaoMeta(meta.descricao);
+      setAcaoSemanal(partes.acaoSemanal);
+      setDescricao(partes.contexto);
       setArea(meta.area ?? AREAS[0]);
       setResponsaveisIds(
         meta.responsaveis?.map((responsavel) => responsavel.id) ??
@@ -86,6 +91,7 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
       setMetaAderencia(String(meta.meta_aderencia ?? 80));
     } else {
       setNome("");
+      setAcaoSemanal("");
       setDescricao("");
       setArea(AREAS[0]);
       setResponsaveisIds(user?.id ? [user.id] : []);
@@ -146,7 +152,7 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
 
     const payload = {
       nome: nome.trim(),
-      descricao: descricao.trim() || null,
+      descricao: montarDescricaoMeta(acaoSemanal, descricao),
       area,
       responsavel_id: responsaveisIds[0] ?? null,
       valor_alvo: valor,
@@ -191,12 +197,14 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar meta" : "Nova meta"}</DialogTitle>
           <DialogDescription>
-            Defina como a meta será medida, o alvo e a janela. O status é calculado automaticamente.
+            Quatro perguntas: qual é o resultado, como mede, qual é a ação
+            semanal sob seu controle e quando revisa. O resto fica em campos
+            avançados.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="nome">Nome da meta *</Label>
+            <Label htmlFor="nome">1. Qual é o resultado? *</Label>
             <Input
               id="nome"
               value={nome}
@@ -206,6 +214,12 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
             />
           </div>
 
+          <Button type="button" variant="outline" size="sm" onClick={() => setAvancadosAbertos((v) => !v)} aria-expanded={avancadosAbertos}>
+            {avancadosAbertos ? "Ocultar campos avançados" : "Campos avançados: área, responsáveis e contexto"}
+          </Button>
+
+          {avancadosAbertos && (
+          <>
           <div className="space-y-1.5">
             <Label>Área *</Label>
             <Select value={area} onValueChange={setArea}>
@@ -237,8 +251,11 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
             />
           </div>
 
+          </>
+          )}
+
           <div className="space-y-1.5">
-            <Label>Como esta meta será medida? *</Label>
+            <Label>2. Como mede? *</Label>
             <Select value={metricType} onValueChange={changeMetricType}>
               <SelectTrigger>
                 <SelectValue />
@@ -394,6 +411,27 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
             </div>
           )}
 
+          <div className="space-y-1.5">
+            <Label htmlFor="acao-semanal">3. Qual é a ação semanal sob seu controle?</Label>
+            <Input
+              id="acao-semanal"
+              value={acaoSemanal}
+              onChange={(e) => setAcaoSemanal(e.target.value)}
+              placeholder="Ex: iniciar 10 conversas com donos de clínica"
+            />
+            <p className="text-xs text-muted-foreground">
+              É o que você faz toda semana, independente de resposta. Meta de
+              prospecção conta mensagem enviada, nunca resposta.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>4. Quando revisa? *</Label>
+            <p className="text-xs text-muted-foreground">
+              Periodicidade e janela da meta. A revisão mostra resultado,
+              ritmo e um próximo ajuste.
+            </p>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <Label>Periodicidade *</Label>
@@ -432,7 +470,7 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
             </div>
           </div>
 
-          {metricType !== "projeto" && (
+          {avancadosAbertos && metricType !== "projeto" && (
             <div className="flex items-center justify-between gap-3 rounded-lg border p-3 bg-muted/30">
               <div className="space-y-0.5">
                 <Label className="cursor-pointer">Meta inversa (menor é melhor)</Label>
@@ -444,8 +482,9 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
             </div>
           )}
 
+          {avancadosAbertos && (
           <div className="space-y-1.5">
-            <Label htmlFor="desc">Descrição (opcional)</Label>
+            <Label htmlFor="desc">Contexto adicional (opcional)</Label>
             <Textarea
               id="desc"
               value={descricao}
@@ -454,6 +493,7 @@ export function NovaMetaModal({ open, onOpenChange, meta }: Props) {
               rows={3}
             />
           </div>
+          )}
 
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

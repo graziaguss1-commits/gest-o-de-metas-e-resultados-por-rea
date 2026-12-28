@@ -14,6 +14,8 @@ import { cumprimentoAgenda, isoLocal, segundaDaSemana } from "@/lib/hoje";
 import { chaveMotivo, MOTIVO_LABEL, naoExecutado, referenciaBloco } from "@/lib/motivos";
 import { rotuloSemana } from "@/lib/prazos";
 import { aderencia, aderenciaConjunta, janelaAcumulada, movimentoMeta } from "@/lib/resumoSemanal";
+import { proximoAjusteRevisao } from "@/lib/fase2";
+import { ritmoEmPalavras } from "@/lib/metas";
 
 const somaDias = (iso: string, dias: number) => {
   const d = new Date(`${iso}T12:00:00`);
@@ -195,6 +197,14 @@ export default function ResumoSemanalPage() {
   }, [metas, lancamentos, semana]);
 
   const carregando = carregandoAgenda || carregandoPlanos;
+  const ritmo = metrica.pct == null ? "sem base ainda" : ritmoEmPalavras(metrica.pct - 80);
+  const rotinaMaisFraca = gruposPorMeta[0]?.rotinas[0]?.descricao ?? null;
+  const proximoAjuste = proximoAjusteRevisao({
+    cumprimentoPct: metrica.pct,
+    perdidos: perdidos.length,
+    metasComMovimento: movimentos.filter((m) => (m.mov.delta ?? 0) !== 0).length,
+    rotinaMaisFraca,
+  });
 
   return (
     <AppShell>
@@ -202,16 +212,23 @@ export default function ResumoSemanalPage() {
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-[var(--brand-primary)]">
-              Resumo semanal
+              Revisão unificada
             </div>
             <h1 className="font-display text-2xl font-semibold">
               {rotuloSemana(segundaISO)}
             </h1>
             <p className="text-xs text-muted-foreground">
+              Performance, resumo semanal e análise em uma tela só. Resultado
+              e execução separados, sem média geral.{" "}
               {ehSemanaAtual
                 ? "Semana em andamento: o que ainda não chegou no horário não conta como perdido."
                 : "Semana fechada."}
             </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="outline"><Link to="/dashboard">Performance</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link to="/metas">Metas 2027</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link to="/planejamento-semanal">Planejar a semana</Link></Button>
+            </div>
           </div>
           <div className="flex items-center gap-1">
             <Button
@@ -302,7 +319,7 @@ export default function ResumoSemanalPage() {
         </section>
 
         <section className="rounded-2xl border bg-card p-4">
-          <h2 className="mb-1 text-sm font-semibold">Metas e suas rotinas</h2>
+          <h2 className="mb-1 text-sm font-semibold">Execução: metas e suas rotinas</h2>
           <p className="mb-3 text-[11px] text-muted-foreground">
             O número da meta é a soma das rotinas dela nesta semana. Clique na
             meta para ver quais rotinas sustentaram — ou derrubaram — esse
@@ -447,7 +464,7 @@ export default function ResumoSemanalPage() {
         </section>
 
         <section className="rounded-2xl border bg-card p-4">
-          <h2 className="mb-1 text-sm font-semibold">Quanto as metas andaram</h2>
+          <h2 className="mb-1 text-sm font-semibold">Resultado: o que atingiu e quanto andou</h2>
           <p className="mb-3 text-[11px] text-muted-foreground">
             Diferença entre o último resultado lançado antes da semana e o
             último lançado até o fim dela. Sem lançamento na semana, o
@@ -503,6 +520,21 @@ export default function ResumoSemanalPage() {
               ))}
             </ul>
           )}
+        </section>
+
+        <section className="rounded-2xl border border-[var(--brand-accent)]/40 bg-card p-4">
+          <h2 className="text-sm font-semibold">Ritmo e próximo ajuste</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Ritmo da execução: <strong className="text-foreground">{ritmo}</strong>.
+            Um ajuste só para a próxima semana, para não virar lista longa.
+          </p>
+          <p className="mt-3 rounded-xl bg-muted/50 px-3 py-2 text-sm font-medium">
+            {proximoAjuste}
+          </p>
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Análise detalhada de cada meta continua acessível pelo card da
+            meta em Metas 2027, sem apagar nenhuma tela antiga.
+          </p>
         </section>
       </div>
     </AppShell>
