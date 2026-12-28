@@ -81,4 +81,30 @@ describe("blocos planejados da semana passada", () => {
     expect(r.blocoMaisPerdido).toEqual({ titulo: "Tarefa a", total: 2 });
     expect(r.ajuste).toContain("Tarefa a");
   });
+
+  it("lista do que ficou para trás só traz planejado, com nome real e motivo só quando registrado", () => {
+    const motivos = new Map<string, MotivoId>([[chaveMotivo("ag:2", "2026-10-12"), "paciente"]]);
+    const r = resumoPlanejadosSemana([
+      bloco("1", "a", { titulo: "Prospecção" }),
+      bloco("2", "a", { titulo: "Prospecção", inicio: "08:00", fim: "08:30" }),
+      bloco("3", "b", { titulo: "Rotina fora do planejamento" }),
+      { id: "c", origemId: "c", titulo: "Fixo", data: "2026-10-12", inicio: "07:50", fim: "08:00", tipo: "compromisso" as const },
+    ], motivos, agora, ["a"]);
+    expect(r.ficaramParaTras.map((i) => [i.titulo, i.motivoLabel])).toEqual([
+      ["Prospecção", "Paciente"],
+      ["Prospecção", null],
+    ]);
+    expect(r.restantesParaTras).toBe(0);
+  });
+
+  it("limita a lista aos mais relevantes e conta o restante", () => {
+    const blocos = Array.from({ length: 8 }, (_, i) =>
+      bloco(String(i + 1), "a", { titulo: "Plano de ação", detalhe: "Rotina da Mentoria" }),
+    );
+    const r = resumoPlanejadosSemana(blocos, new Map(), agora, ["a"]);
+    expect(r.naoExecutados).toBe(8);
+    expect(r.ficaramParaTras).toHaveLength(5);
+    expect(r.restantesParaTras).toBe(3);
+    expect(r.ficaramParaTras.every((i) => i.titulo === "Rotina da Mentoria")).toBe(true);
+  });
 });
