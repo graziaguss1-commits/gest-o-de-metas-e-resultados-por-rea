@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparFila, ordenarFila, rotuloJanela, type ItemFila } from "@/lib/filaBloco";
+import { agruparFila, entradasDaGrade, ordenarFila, rotuloJanela, type ItemFila } from "@/lib/filaBloco";
 
 const tarefa = (extra: Partial<ItemFila> & { titulo: string }): ItemFila => ({
   inicio: "09:00",
@@ -36,6 +36,23 @@ describe("agruparFila", () => {
   it("tarefa sozinha na ancora nao vira fila", () => {
     const grupos = agruparFila([tarefa({ titulo: "Solo" })]);
     expect(grupos[0].agrupado).toBe(false);
+  });
+});
+
+describe("entradasDaGrade", () => {
+  it("fila das 15h entra na grade depois do bloco das 8h, no horario da ancora", () => {
+    const entradas = entradasDaGrade(
+      agruparFila([
+        tarefa({ titulo: "Fila A", inicio: "15:00", fim: "15:20", ordem: 1 }),
+        tarefa({ titulo: "Fila B", inicio: "15:00", fim: "15:25", ordem: 2 }),
+        tarefa({ titulo: "Manha", inicio: "08:00", fim: "08:30" }),
+      ]),
+    );
+    expect(entradas.map((e) => [e.inicio, e.fim])).toEqual([
+      ["08:00", "08:30"],
+      ["15:00", "15:45"],
+    ]);
+    expect(entradas[1].grupo.itens.map((i) => i.titulo)).toEqual(["Fila A", "Fila B"]);
   });
 });
 

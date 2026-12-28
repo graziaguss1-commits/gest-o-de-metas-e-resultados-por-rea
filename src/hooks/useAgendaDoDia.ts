@@ -31,6 +31,8 @@ export type BlocoAgendaDia = {
   ordem?: number | null;
   impacto?: number | null;
   esforco?: number | null;
+  /** Bloco de fila na grade: tarefas da mesma ancora, em ordem de prioridade. */
+  filaItens?: BlocoAgendaDia[];
 };
 
 type AgendaOptions = {
@@ -49,7 +51,12 @@ export function useAgendaPeriodo(
   const { data: compromissos = [], isLoading: carregandoCompromissos } =
     useCompromissos(inicio, fim);
   const { data: actions = [], isLoading: carregandoAcoes } = useActions();
-  const { data: planos = [], isLoading: carregandoPlanos } = usePlanos();
+  // Com arquivadas: agendamento materializado de meta finalizada continua
+  // na agenda, e sem a tarefa no mapa o bloco cai no titulo generico
+  // "Plano de acao" em vez do nome real.
+  const { data: planos = [], isLoading: carregandoPlanos } = usePlanos({
+    incluirArquivadas: true,
+  });
   const { data: execucoes = [] } = useExecucoes();
   // Horarios ocupados vindos da agenda do Google (sem titulo, so o intervalo).
   const { data: googleBusy = [], isLoading: carregandoGoogle } =

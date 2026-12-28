@@ -80,6 +80,27 @@ export function agruparFila<T extends ItemFila>(itens: T[]): GrupoFila<T>[] {
   return grupos.sort((a, b) => a.inicio.localeCompare(b.inicio));
 }
 
+export type EntradaGrade<T extends ItemFila> = {
+  inicio: string;
+  fim: string;
+  grupo: GrupoFila<T>;
+};
+
+/**
+ * Entradas da grade de horas, na ordem do relogio.
+ *
+ * A fila entra como uma entrada so, com inicio na ancora e fim no fim da
+ * janela: e isso que posiciona o bloco no horario da tarefa dentro da
+ * grade, em vez de solto no topo da tela.
+ */
+export function entradasDaGrade<T extends ItemFila>(
+  grupos: GrupoFila<T>[],
+): EntradaGrade<T>[] {
+  return [...grupos]
+    .sort((a, b) => a.inicio.localeCompare(b.inicio))
+    .map((grupo) => ({ inicio: grupo.inicio, fim: grupo.fimJanela, grupo }));
+}
+
 /** Rotulo da janela em linguagem dela: Bloco das 9h as 10h. */
 export function rotuloJanela(inicio: string, fimJanela: string): string {
   const curto = (hora: string) => {
