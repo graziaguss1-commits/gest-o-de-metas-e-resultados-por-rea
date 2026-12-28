@@ -130,6 +130,21 @@
   .hoje-primary { background: linear-gradient(135deg, #8B6B5B, #6D5043); color: #FFFFFF !important; box-shadow: 0 8px 24px rgba(109,80,67,.28); }
   .hoje-primary:hover { filter: brightness(1.04); }
   .hoje-primary:disabled { box-shadow: none; }
+
+  /* Visual novo da aba Semana, mesmo padrao marrom da Hoje e das
+     Urgentes. Escopo fechado nesta pagina; sem laranja nem coral. */
+  .semana-premium { --ring: 22 24% 39%; position: relative; isolation: isolate; overflow-x: clip; font-family: 'Manrope', system-ui, sans-serif; color: #1C1C1E; font-size: 14px; }
+  .semana-premium::before { content: ''; position: absolute; top: -32px; right: 0; width: min(900px, 100%); height: 500px; z-index: -1; pointer-events: none; background: radial-gradient(900px 500px at 75% -5%, rgba(122,92,77,.10), rgba(247,247,248,0) 70%); }
+  .semana-title { font-family: 'Fraunces', Georgia, serif; font-weight: 300; letter-spacing: -.01em; }
+  .semana-mono { font-family: 'JetBrains Mono', monospace; }
+  .semana-card { background: #FFFFFF; border: 1px solid rgba(20,20,24,.08); border-radius: 20px; box-shadow: 0 10px 30px rgba(20,20,30,.07); }
+  .semana-card-soft { background: #FFFFFF; border: 1px solid rgba(20,20,24,.08); border-radius: 16px; box-shadow: 0 8px 24px rgba(20,20,30,.06); }
+  .semana-prioridade { border-color: rgba(139,107,91,.55); box-shadow: 0 10px 30px rgba(20,20,30,.07), 0 0 0 1px rgba(139,107,91,.30); }
+  .semana-primary { background: linear-gradient(135deg, #8B6B5B, #6D5043); color: #FFFFFF !important; box-shadow: 0 8px 24px rgba(109,80,67,.28); }
+  .semana-primary:hover { filter: brightness(1.04); }
+  .semana-primary:disabled { box-shadow: none; }
+  .semana-switch[data-state='checked'] { background: #7A5C4D !important; }
+  .semana-switch[data-state='unchecked'] { background: rgba(20,20,24,.16) !important; }
 }
 
 :where(button.bg-primary, button.bg-primary *, a.bg-primary, a.bg-primary *, .brand-button, .brand-button *) { color: #FFFFFF !important; }

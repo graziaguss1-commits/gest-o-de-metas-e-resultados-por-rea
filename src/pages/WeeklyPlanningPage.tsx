@@ -8,11 +8,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Plus,
   RotateCcw,
   Save,
   Sparkles,
-  Star,
   Target,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -43,26 +41,31 @@ import { useAuth } from "@/hooks/useAuth";
 import { AgendarAcaoAvulsaModal } from "@/components/actions/AgendarAcaoAvulsaModal";
 import { AgendarAcaoModal } from "@/components/planos/AgendarAcaoModal";
 import { CapacidadeSemana } from "@/components/planos/CapacidadeSemana";
-import { PrioridadesDaSemana } from "@/components/planos/PrioridadesDaSemana";
+import {
+  FilaSemanaPanel,
+  GradeSemana,
+  ProgressoPorMeta,
+  RevisarSemanaPassada,
+  SeloPrioridadeMaxima,
+} from "@/components/planos/SemanaPremium";
+import { Switch } from "@/components/ui/switch";
 import {
   PlanejamentoClaudeModal,
   type PlanejamentoClaudeDraft,
 } from "@/components/planos/PlanejamentoClaudeModal";
-import { RevisaoIndicadores } from "@/components/metas/RevisaoIndicadores";
 import { isoLocal } from "@/lib/hoje";
 import { agruparPorSemanaDePrazo } from "@/lib/prazos";
-import { NaoExecutadosSemana } from "@/components/planos/NaoExecutadosSemana";
-import { CircleSlash } from "lucide-react";
 import {
   execucoesEsperadasNaSemana,
   formatDuracao,
+  formatTotalHoras,
   hhmm,
   horaFim,
+  horarioEmMinutos,
   type Agendamento,
 } from "@/lib/agenda";
 import type { Tarefa } from "@/lib/metas";
 import { toast } from "sonner";
-import { ordenarFilaSemana } from "@/lib/fase2";
 
 import { capacidadePlanejavel } from "@/lib/capacidade";
 import { emptyPlanningState, type PlanningState } from "@/lib/planejamento";
@@ -102,20 +105,20 @@ type PlanningTask = PlanPlanningTask | StandalonePlanningTask;
 
 const QUADRANT_STYLE: Record<string, { color: string; soft: string }> = {
   "Fazer primeiro": {
-    color: "var(--color-green)",
-    soft: "var(--color-green-bg)",
+    color: "#6D5043",
+    soft: "#F3E9E1",
   },
   Planejar: {
-    color: "var(--brand-navy)",
-    soft: "var(--brand-navy-soft)",
+    color: "#76574A",
+    soft: "#F7ECE5",
   },
   Encaixar: {
-    color: "var(--brand-accent)",
-    soft: "var(--brand-accent-soft)",
+    color: "#8B6B5B",
+    soft: "#F7F7F8",
   },
   Reavaliar: {
-    color: "var(--color-red)",
-    soft: "var(--color-red-bg)",
+    color: "#66666D",
+    soft: "rgba(20,20,24,0.06)",
   },
 };
 
@@ -148,7 +151,7 @@ const weekLabel = (start: Date, end: Date) =>
   `${start.toLocaleDateString("pt-BR", {
     day: "2-digit",
     month: "short",
-  })} — ${end.toLocaleDateString("pt-BR", {
+  })} a ${end.toLocaleDateString("pt-BR", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -447,6 +450,24 @@ export default function WeeklyPlanningPage() {
     })),
   ];
 
+  // Estado da semana para o topo e para a fila: horas ja ocupadas na agenda
+  // contra a capacidade planejavel (70% da configurada, por dia).
+  const capacidadeDiaria = capacidadePlanejavel(
+    settings?.capacidade_diaria_minutos,
+  );
+  const minutosPorDia = weekDates.map((data) =>
+    busyBlocks
+      .filter((bloco) => bloco.data === data)
+      .reduce(
+        (total, bloco) =>
+          total + Math.max(0, horarioEmMinutos(bloco.fim) - horarioEmMinutos(bloco.inicio)),
+        0,
+      ),
+  );
+  const minutosPlanejadosSemana = minutosPorDia.reduce((a, b) => a + b, 0);
+  const minutosPlanejaveisSemana = capacidadeDiaria * 7;
+  const dentroDos70 = minutosPorDia.every((minutos) => minutos <= capacidadeDiaria);
+
   const suggestedScheduleDate = (taskId: string) => {
     const blocks = blocksByTask.get(taskId) ?? [];
     if (blocks.length === 0) return weekStartISO;
@@ -565,6 +586,21 @@ export default function WeeklyPlanningPage() {
     }
   };
 
+  /** Salva o ajuste da etapa Revisar sem confirmar a semana inteira. */
+  const salvarAjuste = async () => {
+    try {
+      await salvarPlanejamento.mutateAsync({
+        semanaInicio: weekStartISO,
+        estado: state,
+      });
+      toast.success("Ajuste salvo para esta semana.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Não foi possível salvar o ajuste.",
+      );
+    }
+  };
+
   const save = async () => {
     if (actionsWithoutSchedule.length > 0) {
       toast.error(
@@ -584,168 +620,202 @@ export default function WeeklyPlanningPage() {
     setStep(4);
   };
 
+  const periodoLabel = `${weekDays[0].toLocaleDateString("pt-BR", {
+    day: "numeric",
+    month: "long",
+  })} a ${weekDays[6].toLocaleDateString("pt-BR", {
+    day: "numeric",
+    month: "long",
+  })}`;
+  const instrucaoEtapa =
+    step === 1
+      ? "olhe os números, responda as 3 perguntas e clique em Continuar."
+      : step === 2
+        ? "ative as ações que mais mexem nas suas metas, alto impacto e baixo esforço primeiro. Depois clique em Continuar."
+        : step === 3
+          ? "reserve o horário de cada ação escolhida e confirme a semana. A prioridade de cada dia você escolhe na aba Hoje."
+          : "semana confirmada. A prioridade de cada dia você escolhe na aba Hoje, na manhã do dia.";
+
   return (
     <AppShell>
-      <div className="performance-page mx-auto max-w-5xl space-y-6">
-        <header>
-          <div className="eyebrow mb-2">SEMANA UNIFICADA</div>
-          <h1 className="font-display text-3xl font-semibold">Semana</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Planejamento, planos, calendário e impacto x esforço em uma tela
-            só. Âncora mais fila: horário fixo só para o que depende de outra
-            pessoa ou de energia, e dentro de cada bloco a fila manda.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button asChild size="sm" variant="outline"><Link to="/planos">Planos e tarefas</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link to="/calendario">Calendário</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link to="/acoes">Urgentes fora da meta</Link></Button>
+      <div className="semana-premium mx-auto max-w-[1180px] space-y-6">
+        <header className="flex flex-wrap items-end justify-between gap-5">
+          <div className="min-w-0">
+            <div className="semana-mono text-[12px] uppercase tracking-[0.14em] text-[#4A4A50]">
+              {periodoLabel}
+            </div>
+            <h1 className="semana-title mt-1.5 text-[42px] leading-none sm:text-[56px]">
+              Semana
+            </h1>
           </div>
+          <nav
+            aria-label="Etapas do planejamento da semana"
+            className="flex flex-wrap gap-1 rounded-[12px] border border-[rgba(20,20,24,0.12)] bg-white/60 p-1"
+          >
+            {[
+              { number: 1, label: "1. Revisar" },
+              { number: 2, label: "2. Escolher" },
+              { number: 3, label: "3. Agendar" },
+              { number: 4, label: "4. Confirmar" },
+            ].map((etapa) => {
+              const active = step === etapa.number;
+              const clicavel = etapa.number < 4;
+              return (
+                <button
+                  key={etapa.number}
+                  type="button"
+                  disabled={!clicavel}
+                  aria-current={active ? "step" : undefined}
+                  onClick={() => clicavel && setStep(etapa.number)}
+                  className={`flex min-h-11 items-center rounded-[8px] px-4 text-[14px] transition ${
+                    active
+                      ? "bg-[#1C1C1E] font-bold text-white"
+                      : clicavel
+                        ? "text-[#4A4A50] hover:bg-[#F7ECE5]"
+                        : "cursor-default text-[#66666D]"
+                  }`}
+                >
+                  {etapa.label}
+                </button>
+              );
+            })}
+          </nav>
         </header>
 
-        <WeekSelector
-          start={weekDays[0]}
-          end={weekDays[6]}
-          onPrevious={() => setWeekStart((current) => addDays(current, -7))}
-          onNext={() => setWeekStart((current) => addDays(current, 7))}
-          onDefault={() => setWeekStart(defaultPlanningWeek())}
-        />
-
-        <div className="grid gap-3 sm:grid-cols-3">
-          <MiniMetric label="Execução atual" value={`${execution}%`} />
-          <MiniMetric label="Ações concluídas" value={`${completed}/${all}`} />
-          <MiniMetric
-            label="Plano da semana"
-            value={`${state.acoesIds.length} ${state.acoesIds.length === 1 ? "ação" : "ações"}`}
-          />
+        <div className="rounded-[16px] bg-[#F7ECE5] px-5 py-[18px] text-[15px] leading-relaxed">
+          <strong>O que fazer nesta tela:</strong> {instrucaoEtapa}
         </div>
 
-        <section className="rounded-2xl border bg-card p-4">
-          <h2 className="text-sm font-semibold">Fila da semana, âncora mais fila</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            A tarefa-mestra de cada dia entra primeiro. Se interromper, volte
-            para o próximo item da fila, sem refazer o dia inteiro. Alto
-            impacto e baixo esforço vem primeiro.
-          </p>
-          {selectedTasks.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">
-              Nenhuma ação escolhida ainda. Escolha na etapa Escolher por
-              impacto e a fila aparece aqui na ordem de execução.
-            </p>
-          ) : (
-            <ol className="mt-3 space-y-2">
-              {ordenarFilaSemana(selectedTasks).map((task, index) => (
-                <li key={task.id} className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm">
-                  <span className="font-display font-semibold text-[var(--brand-accent)]">{index + 1}</span>
-                  <span className="min-w-0 flex-1 font-medium">{task.descricao}</span>
-                  <span className="text-[11px] text-muted-foreground">{task.plano}</span>
-                  <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-semibold">Impacto {task.impacto}</span>
-                  <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-semibold">Esforço {task.esforco}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-
-        <div className="flex items-center overflow-x-auto rounded-xl border bg-card p-2">
-          {/* "Priorizar" virou "Escolher": priorizar agora é o que se faz por
-              dia, na etapa Agendar. A semana só decide o que entra. */}
-          {["Revisar", "Escolher por impacto", "Agendar âncoras", "Confirmar fila"].map(
-            (label, index) => {
-              const number = index + 1;
-              const active = step === number;
-              const done = step > number;
-              return (
-                <div key={label} className="flex flex-1 items-center">
-                  <button
-                    onClick={() => setStep(number)}
-                    className={`flex min-w-max items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${
-                      active
-                        ? "bg-[var(--brand-dark)] text-white"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    <span
-                      className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] ${
-                        done
-                          ? "bg-[var(--color-green)] text-white"
-                          : active
-                            ? "bg-white/20"
-                            : "bg-muted"
-                      }`}
-                    >
-                      {done ? <Check className="h-3 w-3" /> : number}
-                    </span>
-                    {label}
-                  </button>
-                  {index < 3 && (
-                    <ChevronRight className="mx-1 h-4 w-4 shrink-0 text-muted-foreground/40" />
-                  )}
-                </div>
-              );
-            },
-          )}
+        <div className="flex flex-wrap items-center gap-2">
+          <WeekSelector
+            start={weekDays[0]}
+            end={weekDays[6]}
+            onPrevious={() => setWeekStart((current) => addDays(current, -7))}
+            onNext={() => setWeekStart((current) => addDays(current, 7))}
+            onDefault={() => setWeekStart(defaultPlanningWeek())}
+          />
+          <Button asChild size="sm" variant="outline" className="min-h-11 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white font-bold text-[#1C1C1E] hover:bg-[#F7ECE5]">
+            <Link to="/planos">Planos e tarefas</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline" className="min-h-11 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white font-bold text-[#1C1C1E] hover:bg-[#F7ECE5]">
+            <Link to="/calendario">Calendário</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline" className="min-h-11 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white font-bold text-[#1C1C1E] hover:bg-[#F7ECE5]">
+            <Link to="/acoes">Urgentes fora da meta</Link>
+          </Button>
         </div>
 
         {step === 1 && (
-          <div className="space-y-4">
+          <div className="space-y-6">
+            <div className="flex flex-wrap gap-4">
+              {[
+                {
+                  label: "Ações feitas",
+                  valor: `${completed} de ${all}`,
+                  nota: `${execution}% do total de ações.`,
+                },
+                {
+                  label: "Escolhidas para a semana",
+                  valor: String(state.acoesIds.length),
+                  nota:
+                    state.acoesIds.length === 0
+                      ? "Você escolhe na etapa 2."
+                      : `${formatTotalHoras(minutosPlanejadosSemana)} planejadas na agenda.`,
+                },
+                {
+                  label: "Capacidade da semana",
+                  valor: dentroDos70 ? "Dentro" : "Acima",
+                  nota: dentroDos70
+                    ? "Dentro dos 70% em todos os dias."
+                    : "Acima dos 70% em algum dia.",
+                },
+              ].map((card) => (
+                <div
+                  key={card.label}
+                  className="semana-card min-w-[200px] flex-1 p-5"
+                >
+                  <div className="text-[14px] font-bold">{card.label}</div>
+                  <div className="semana-title mt-1.5 text-[36px] leading-none">
+                    {card.valor}
+                  </div>
+                  <div className="mt-1 text-[13px] leading-relaxed text-[#66666D]">
+                    {card.nota}
+                  </div>
+                </div>
+              ))}
+            </div>
+
             <Panel
-              icon={<Target className="h-5 w-5" />}
-              title="Revisão dos indicadores"
-              subtitle="Resultado da meta, execução dos planos e prazo consumido — indicadores independentes."
+              icon={<RotateCcw className="h-5 w-5" strokeWidth={1.7} />}
+              title="Semana passada"
+              subtitle="Blocos planejados executados e o que ficou para trás."
             >
-              <RevisaoIndicadores />
+              <RevisarSemanaPassada weekStart={weekStart} />
             </Panel>
+
+            <div>
+              <h2 className="semana-title mb-3 text-[26px] leading-tight">
+                Progresso por meta
+              </h2>
+              <ProgressoPorMeta />
+            </div>
+
             <Panel
-              icon={<CircleSlash className="h-5 w-5" />}
-              title="Blocos planejados"
-              subtitle="O que você planejou na semana passada, quanto executou e um ajuste."
+              icon={<ClipboardCheck className="h-5 w-5" strokeWidth={1.7} />}
+              title="3 perguntas antes de seguir"
+              subtitle="Responda curto. Um ajuste só, sem sobrecarga."
             >
-              <NaoExecutadosSemana weekStart={weekStart} />
+              <div className="space-y-[18px]">
+                <Field
+                  label="O que funcionou?"
+                  value={state.wins}
+                  onChange={(wins) => setState({ ...state, wins })}
+                  placeholder="Resultados, entregas e avanços..."
+                />
+                <Field
+                  label="O que travou, e por quê?"
+                  value={state.pending}
+                  onChange={(pending) => setState({ ...state, pending })}
+                  placeholder="Pendências, bloqueios e decisões..."
+                />
+                <Field
+                  label="Qual é o único ajuste desta semana?"
+                  value={state.lesson}
+                  onChange={(lesson) => setState({ ...state, lesson })}
+                  placeholder="O que você fará diferente nesta semana?"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-full rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white font-bold text-[#1C1C1E] hover:bg-[#F7ECE5]"
+                  disabled={salvarPlanejamento.isPending}
+                  onClick={() => void salvarAjuste()}
+                >
+                  <Save className="mr-2 h-4 w-4" />
+                  Salvar ajuste
+                </Button>
+              </div>
             </Panel>
-            <Panel
-              icon={<RotateCcw className="h-5 w-5" />}
-              title="Revisão da semana"
-              subtitle="Antes de acelerar, entenda o que aconteceu."
-            >
-              <Field
-                label="Quais foram suas principais conquistas?"
-                value={state.wins}
-                onChange={(wins) => setState({ ...state, wins })}
-                placeholder="Resultados, entregas e avanços..."
-              />
-              <Field
-                label="O que ficou pendente e por quê?"
-                value={state.pending}
-                onChange={(pending) => setState({ ...state, pending })}
-                placeholder="Pendências, bloqueios e decisões..."
-              />
-              <Field
-                label="Qual foi o principal aprendizado?"
-                value={state.lesson}
-                onChange={(lesson) => setState({ ...state, lesson })}
-                placeholder="O que você fará diferente na próxima semana?"
-              />
-            </Panel>
-            <Next onClick={() => setStep(2)} />
+            <Next label="Continuar para Escolher" onClick={() => setStep(2)} />
           </div>
         )}
 
         {step === 2 && (
           <div className="space-y-4">
-            <section className="performance-card overflow-hidden border-[var(--brand-accent)]/35 bg-gradient-to-br from-[var(--brand-accent-soft)] via-card to-card p-5">
+            <section className="semana-card overflow-hidden p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-primary)] text-white shadow-sm">
-                    <Sparkles className="h-5 w-5" />
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[rgba(122,92,77,0.13)] text-[#76574A]">
+                    <Sparkles className="h-5 w-5" strokeWidth={1.7} />
                   </div>
                   <div>
-                    <h2 className="font-display text-lg font-semibold">
-                      Planejar minha semana com Claude
+                    <h2 className="text-[16px] font-bold">
+                      Não sabe por onde começar?
                     </h2>
-                    <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                      O Claude cruza impacto × esforço, prazos, recorrências,
-                      duração e a agenda já ocupada. Você revisa tudo antes de
-                      aplicar.
+                    <p className="mt-1 max-w-2xl text-[14px] text-[#4A4A50]">
+                      O Claude sugere a semana cruzando impacto × esforço,
+                      prazos, recorrências, duração e a agenda já ocupada.
+                      Você revisa tudo antes de aplicar.
                     </p>
                     <p className="mt-2 text-[11px] text-muted-foreground">
                       Somente os dados necessários desta semana são enviados à
@@ -755,7 +825,7 @@ export default function WeeklyPlanningPage() {
                 </div>
                 <Button
                   type="button"
-                  className="brand-button shrink-0"
+                  className="semana-primary min-h-11 shrink-0 rounded-[12px]"
                   onClick={generateWithClaude}
                   disabled={gerarPlanejamento.isPending || claudeTasks.length === 0}
                 >
@@ -767,28 +837,84 @@ export default function WeeklyPlanningPage() {
               </div>
             </section>
 
-            <Panel
-              icon={<Target className="h-5 w-5" />}
-              title="Matriz impacto × esforço"
-              subtitle="O gráfico reúne ações dos seus planos e ações avulsas. Quanto mais acima e à esquerda, maior a prioridade."
-            >
-              {tasks.length === 0 ? (
-                <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                  Crie ações e informe impacto e esforço para montar o ranking.
+            {tasks.length > 0 && (
+              <div>
+                <h2 className="semana-title text-[26px] leading-tight">
+                  Comece por estas
+                </h2>
+                <p className="mt-1 text-[13px] text-[#66666D]">
+                  As 3 ações de maior impacto e menor esforço agora.
+                </p>
+                <div className="mt-3 space-y-2.5">
+                  {tasks.slice(0, 3).map((task) => {
+                    const escolhida = state.acoesIds.includes(task.id);
+                    const prioridadeMaxima =
+                      task.impacto >= 6 && task.esforco <= 5;
+                    return (
+                      <article
+                        key={`top-${task.id}`}
+                        className={`semana-card-soft flex flex-wrap items-center gap-4 px-[18px] py-3.5 ${
+                          prioridadeMaxima ? "semana-prioridade" : ""
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[rgba(122,92,77,0.13)] text-[#76574A]"
+                        >
+                          <Target className="h-[22px] w-[22px]" strokeWidth={1.7} />
+                        </span>
+                        <div className="min-w-[180px] flex-1">
+                          <div className="text-[15px] font-bold leading-snug">
+                            {task.descricao}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-[#4A4A50]">
+                            <span>
+                              {task.area} · {task.plano}
+                            </span>
+                            {prioridadeMaxima && <SeloPrioridadeMaxima />}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-5">
+                          <span className="text-center">
+                            <span className="semana-mono block text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
+                              Impacto
+                            </span>
+                            <span className="semana-mono mt-1 block text-[24px] leading-none text-[#76574A]">
+                              {task.impacto}
+                            </span>
+                          </span>
+                          <span className="text-center">
+                            <span className="semana-mono block text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
+                              Esforço
+                            </span>
+                            <span className="semana-mono mt-1 block text-[24px] leading-none text-[#76574A]">
+                              {task.esforco}
+                            </span>
+                          </span>
+                          <span className="flex min-h-11 flex-col items-center gap-1.5">
+                            <span className="semana-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
+                              Entrar na semana
+                            </span>
+                            <Switch
+                              checked={escolhida}
+                              onCheckedChange={() => toggleAcao(task.id)}
+                              aria-label={`Entrar na semana: ${task.descricao}`}
+                              className="semana-switch h-7 w-12 [&>span]:h-6 [&>span]:w-6 [&>span]:data-[state=checked]:translate-x-5"
+                            />
+                          </span>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
-              ) : (
-                <ImpactMatrix
-                  tasks={tasks}
-                  escolhidasIds={state.acoesIds}
-                  onToggle={toggleAcao}
-                />
-              )}
-            </Panel>
+              </div>
+            )}
 
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
             <Panel
-              icon={<Target className="h-5 w-5" />}
-              title="Escolha as ações da semana"
-              subtitle="Marque o que entra nesta semana. Na próxima etapa você reserva os horários e define a prioridade de cada dia."
+              icon={<Target className="h-5 w-5" strokeWidth={1.7} />}
+              title="Ou escolha na lista completa"
+              subtitle="Ative o que entra na semana. Alto impacto e baixo esforço primeiro."
             >
               <div className="mb-4 rounded-xl border bg-card p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold">
@@ -798,10 +924,10 @@ export default function WeeklyPlanningPage() {
                     ? "ação na semana"
                     : "ações na semana"}
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-[12px] text-[#66666D]">
                   Sem teto de quantidade: quem limita é o tempo livre da agenda,
                   cobrado na etapa seguinte. A prioridade de cada dia você
-                  escolhe lá, uma por dia.
+                  escolhe na aba Hoje, na manhã do dia.
                 </p>
               </div>
               <div className="space-y-3">
@@ -821,7 +947,7 @@ export default function WeeklyPlanningPage() {
                           [grupo.chave]: !aberto,
                         }))
                       }
-                      className="mb-2 flex w-full items-baseline justify-between gap-2 border-b pb-1.5 text-left hover:border-[var(--brand-primary)]/40"
+                      className="mb-2 flex w-full items-baseline justify-between gap-2 border-b pb-1.5 text-left hover:border-[rgba(122,92,77,0.45)]"
                     >
                       <span className="flex items-center gap-1.5">
                         <ChevronRight
@@ -830,7 +956,7 @@ export default function WeeklyPlanningPage() {
                         <span
                           className={`text-sm font-semibold ${
                             grupo.chave === "atrasadas"
-                              ? "text-[var(--color-red)]"
+                              ? "text-[#76574A]"
                               : ""
                           }`}
                         >
@@ -839,7 +965,7 @@ export default function WeeklyPlanningPage() {
                       </span>
                       <span className="shrink-0 text-[11px] text-muted-foreground">
                         {escolhidasNoGrupo > 0 && (
-                          <span className="mr-2 font-semibold text-[var(--brand-primary)]">
+                          <span className="mr-2 font-semibold text-[#76574A]">
                             {escolhidasNoGrupo} na semana
                           </span>
                         )}
@@ -848,63 +974,47 @@ export default function WeeklyPlanningPage() {
                       </span>
                     </button>
                     {aberto && (
-                    <div className="grid gap-2 md:grid-cols-2">
+                    <div className="space-y-2">
                 {grupo.tarefas.map((task, index) => {
                   const escolhida = state.acoesIds.includes(task.id);
                   const expectedBlocks = scheduleStatus(task).required;
                   const quadrant = actionQuadrant(task);
                   const style = QUADRANT_STYLE[quadrant];
+                  const prioridadeMaxima = task.impacto >= 6 && task.esforco <= 5;
                   return (
                     <div
                       key={task.id}
-                      className={`rounded-xl border p-4 text-left transition ${
-                        escolhida
-                          ? "border-[var(--brand-primary)]/30 bg-[var(--brand-light)]"
-                          : "bg-card hover:border-[var(--brand-primary)]/40"
-                      }`}
+                      className={`semana-card-soft px-[18px] py-3.5 text-left transition ${
+                        prioridadeMaxima ? "semana-prioridade" : ""
+                      } ${escolhida ? "bg-[#FDFBF9]" : "bg-white"}`}
                     >
-                      <div className="flex items-start gap-3">
+                      <div className="flex flex-wrap items-start gap-3">
                         <span
-                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs ${
-                            escolhida
-                              ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
-                              : ""
-                          }`}
+                          aria-hidden="true"
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[rgba(122,92,77,0.13)] text-[#76574A]"
                         >
-                          {escolhida ? (
-                            <Check className="h-3 w-3" />
-                          ) : (
-                            index + 1
-                          )}
+                          <Target className="h-[22px] w-[22px]" strokeWidth={1.7} />
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold">
+                        <div className="min-w-[180px] flex-1">
+                          <div className="text-[14px] font-bold leading-snug">
                             {task.descricao}
                           </div>
-                          <div className="mt-1 text-xs text-muted-foreground">
-                            {task.area} · {task.plano}
-                          </div>
-                          <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-semibold">
-                            <span className="rounded-full bg-muted px-2 py-1">
-                              Impacto {task.impacto}
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#66666D]">
+                            <span className="rounded-full bg-[#F3E9E1] px-2.5 py-1 font-semibold text-[#76574A]">
+                              {task.area}
                             </span>
-                            <span className="rounded-full bg-muted px-2 py-1">
-                              Esforço {task.esforco}
-                            </span>
+                            <span>{task.plano}</span>
                             <span
-                              className="rounded-full px-2 py-1"
-                              style={{
-                                color: style.color,
-                                background: style.soft,
-                              }}
+                              className="rounded-full px-2.5 py-1 font-semibold"
+                              style={{ color: style.color, background: style.soft }}
                             >
                               {quadrant}
                             </span>
-                            <span className="text-muted-foreground">
-                              Score {task.priorityScore}
-                            </span>
+                          </div>
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[10px] font-semibold">
+                            {prioridadeMaxima && <SeloPrioridadeMaxima />}
                             {expectedBlocks > 1 && (
-                              <span className="rounded-full bg-[var(--brand-accent-soft)] px-2 py-1 text-[var(--brand-primary)]">
+                              <span className="rounded-full bg-[#F3E9E1] px-2.5 py-1 text-[#76574A]">
                                 {expectedBlocks} blocos nesta semana
                               </span>
                             )}
@@ -921,27 +1031,41 @@ export default function WeeklyPlanningPage() {
                                 return `${dia} ${bloco.hora_inicio.slice(0, 5)}`;
                               });
                               return (
-                                <span className="rounded-full bg-[var(--brand-accent-soft)] px-2 py-1 text-[var(--brand-primary)]">
+                                <span className="rounded-full bg-[#F3E9E1] px-2.5 py-1 text-[#76574A]">
                                   Já na agenda: {rotulos.join(" · ")}
                                 </span>
                               );
                             })()}
                           </div>
-                          <div className="mt-4">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={escolhida ? "secondary" : "outline"}
-                              onClick={() => toggleAcao(task.id)}
-                            >
-                              {escolhida ? (
-                                <Check className="mr-1.5 h-3.5 w-3.5" />
-                              ) : (
-                                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                              )}
-                              {escolhida ? "Na semana" : "Adicionar à semana"}
-                            </Button>
-                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-start gap-5">
+                          <span className="text-center">
+                            <span className="semana-mono block text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
+                              Impacto
+                            </span>
+                            <span className="semana-mono mt-1 block text-[24px] leading-none text-[#76574A]">
+                              {task.impacto}
+                            </span>
+                          </span>
+                          <span className="text-center">
+                            <span className="semana-mono block text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
+                              Esforço
+                            </span>
+                            <span className="semana-mono mt-1 block text-[24px] leading-none text-[#76574A]">
+                              {task.esforco}
+                            </span>
+                          </span>
+                          <span className="flex min-h-11 flex-col items-center gap-1.5">
+                            <span className="semana-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
+                              Entrar na semana
+                            </span>
+                            <Switch
+                              checked={escolhida}
+                              onCheckedChange={() => toggleAcao(task.id)}
+                              aria-label={`Entrar na semana: ${task.descricao}`}
+                              className="semana-switch h-7 w-12 [&>span]:h-6 [&>span]:w-6 [&>span]:data-[state=checked]:translate-x-5"
+                            />
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -954,7 +1078,33 @@ export default function WeeklyPlanningPage() {
                 })}
               </div>
             </Panel>
+            <FilaSemanaPanel
+              tarefas={selectedTasks}
+              minutosPlanejados={minutosPlanejadosSemana}
+              minutosPlanejaveis={minutosPlanejaveisSemana}
+              dentroDos70={dentroDos70}
+            />
+            </div>
+            <Panel
+              icon={<Target className="h-5 w-5" />}
+              title="Matriz impacto × esforço"
+              subtitle="O gráfico reúne ações dos seus planos e ações avulsas. Quanto mais acima e à esquerda, maior a prioridade."
+            >
+              {tasks.length === 0 ? (
+                <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+                  Crie ações e informe impacto e esforço para montar o ranking.
+                </div>
+              ) : (
+                <ImpactMatrix
+                  tasks={tasks}
+                  escolhidasIds={state.acoesIds}
+                  onToggle={toggleAcao}
+                />
+              )}
+            </Panel>
+
             <Next
+              label="Continuar para Agendar"
               disabled={selectedTasks.length === 0}
               onClick={() => setStep(3)}
             />
@@ -962,25 +1112,50 @@ export default function WeeklyPlanningPage() {
         )}
 
         {step === 3 && (
-          <div className="space-y-4">
+          <div className="space-y-6">
+            <section className="semana-card p-6">
+              <div className="semana-mono text-[11px] uppercase tracking-[0.18em] text-[#66666D]">
+                {actionsWithoutSchedule.length === 0
+                  ? "Tudo agendado"
+                  : `Falta agendar ${actionsWithoutSchedule.length} ${actionsWithoutSchedule.length === 1 ? "ação" : "ações"}`}
+              </div>
+              <h2 className="semana-title mt-2 text-[26px] leading-tight">
+                {actionsWithoutSchedule.length === 0
+                  ? "Cada ação escolhida já tem horário."
+                  : actionsWithoutSchedule[0].descricao}
+              </h2>
+              <p className="mt-1 text-[14px] text-[#4A4A50]">
+                {actionsWithoutSchedule.length === 0
+                  ? "Confira a grade e a capacidade abaixo, defina a intenção e confirme."
+                  : "Reserve o horário dela na lista abaixo. Sem bloco no calendário, a confirmação fica bloqueada."}
+              </p>
+            </section>
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+              <Panel
+                icon={<CalendarDays className="h-5 w-5" strokeWidth={1.7} />}
+                title="Grade da semana"
+                subtitle="Bloco por cima no dia e no horário dele, sem cobrir o vizinho. Dia sem bloco aparece livre."
+              >
+                <GradeSemana dias={weekDays} blocos={busyBlocks} />
+              </Panel>
+              <FilaSemanaPanel
+                tarefas={selectedTasks}
+                minutosPlanejados={minutosPlanejadosSemana}
+                minutosPlanejaveis={minutosPlanejaveisSemana}
+                dentroDos70={dentroDos70}
+              />
+            </div>
+
             <Panel
-              icon={<ClipboardCheck className="h-5 w-5" />}
-              title="Capacidade da agenda"
+              icon={<ClipboardCheck className="h-5 w-5" strokeWidth={1.7} />}
+              title="Sua semana já está cheia?"
               subtitle={`Tempo planejado entre ${weekLabel(weekDays[0], weekDays[6])}.`}
             >
               <CapacidadeSemana inicioSemana={weekStartISO} />
             </Panel>
 
             <Panel
-              icon={<Star className="h-5 w-5" />}
-              title="A prioridade de cada dia"
-              subtitle="Uma por dia, e só depois que o dia tem horários reservados. Pode definir apenas a de hoje e voltar amanhã."
-            >
-              <PrioridadesDaSemana inicioSemana={weekStartISO} />
-            </Panel>
-
-            <Panel
-              icon={<CalendarClock className="h-5 w-5" />}
+              icon={<CalendarClock className="h-5 w-5" strokeWidth={1.7} />}
               title="Reserve os horários da semana"
               subtitle="Cada ação escolhida precisa ter pelo menos um bloco no calendário. É esta cobrança que impede a semana de virar lista de desejos."
             >
@@ -1003,15 +1178,13 @@ export default function WeeklyPlanningPage() {
                           return (
                             <div
                               key={task.id}
-                              className={`rounded-xl border p-4 ${
-                                scheduled
-                                  ? "border-[var(--color-green)]/30 bg-[var(--color-green-bg)]/35"
-                                  : "border-[var(--brand-accent)]/40"
+                              className={`semana-card-soft p-4 ${
+                                scheduled ? "bg-[#FDFBF9]" : "semana-prioridade bg-white"
                               }`}
                             >
                               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                 <div className="flex min-w-0 gap-3">
-                                  <span className="font-display text-lg text-[var(--brand-accent)]">
+                                  <span className="semana-mono text-[16px] text-[#76574A]">
                                     {String(index + 1).padStart(2, "0")}
                                   </span>
                                   <div>
@@ -1024,8 +1197,8 @@ export default function WeeklyPlanningPage() {
                                     <div
                                       className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${
                                         status.complete
-                                          ? "bg-[var(--color-green-bg)] text-[var(--color-green)]"
-                                          : "bg-[var(--brand-accent-soft)] text-[var(--brand-primary)]"
+                                          ? "bg-[#F3E9E1] text-[#76574A]"
+                                          : "bg-[#F7F7F8] text-[#76574A]"
                                       }`}
                                     >
                                       {status.complete && (
@@ -1043,6 +1216,7 @@ export default function WeeklyPlanningPage() {
                                   <Button
                                     type="button"
                                     size="sm"
+                                    className={`min-h-11 rounded-[12px] ${scheduled ? "border-[rgba(122,92,77,0.4)] text-[#76574A] hover:bg-[#F7ECE5] hover:text-[#76574A]" : "semana-primary"}`}
                                     variant={scheduled ? "outline" : "default"}
                                     onClick={() =>
                                       setAgendarAvulsa(task.action)
@@ -1060,6 +1234,7 @@ export default function WeeklyPlanningPage() {
                                     <Button
                                       type="button"
                                       size="sm"
+                                      className={`min-h-11 rounded-[12px] ${blocks.length > 0 ? "border-[rgba(122,92,77,0.4)] text-[#76574A] hover:bg-[#F7ECE5] hover:text-[#76574A]" : "semana-primary"}`}
                                       variant={
                                         blocks.length > 0
                                           ? "outline"
@@ -1098,7 +1273,7 @@ export default function WeeklyPlanningPage() {
                                       onClick={() =>
                                         setAgendarPlano({ task, block })
                                       }
-                                      className="rounded-lg border bg-background/80 px-3 py-2 text-left text-xs font-medium transition hover:border-[var(--brand-accent)]"
+                                      className="min-h-11 rounded-[10px] border border-[rgba(20,20,24,0.12)] bg-white px-3 py-2 text-left text-[12px] font-medium transition hover:border-[rgba(122,92,77,0.55)]"
                                       title="Clique para ajustar este horário"
                                     >
                                       {scheduleLabel(block)}
@@ -1115,7 +1290,7 @@ export default function WeeklyPlanningPage() {
               </div>
 
               {actionsWithoutSchedule.length > 0 && (
-                <div className="mt-4 rounded-lg border border-[var(--brand-accent)]/40 bg-[var(--brand-accent-soft)] p-3 text-xs text-[var(--brand-primary)]">
+                <div className="mt-4 rounded-[12px] border border-[rgba(139,107,91,0.45)] bg-[#F7ECE5] p-3 text-[12px] text-[#76574A]">
                   Ainda faltam {missingExecutions}{" "}
                   {missingExecutions === 1 ? "execução" : "execuções"} no
                   calendário. Defina os blocos acima para liberar a confirmação.
@@ -1124,7 +1299,7 @@ export default function WeeklyPlanningPage() {
             </Panel>
 
             <Panel
-              icon={<ClipboardCheck className="h-5 w-5" />}
+              icon={<ClipboardCheck className="h-5 w-5" strokeWidth={1.7} />}
               title="Defina a intenção da semana"
               subtitle="Uma frase clara para orientar suas decisões."
             >
@@ -1136,27 +1311,25 @@ export default function WeeklyPlanningPage() {
               />
             </Panel>
 
-            <div className="flex justify-end">
-              <Button
-                onClick={save}
-                className="brand-button"
-                disabled={
-                  !state.focus.trim() || actionsWithoutSchedule.length > 0
-                }
-              >
-                <Save className="mr-2 h-4 w-4" />
-                Confirmar planejamento
-              </Button>
-            </div>
+            <Button
+              onClick={save}
+              className="semana-primary min-h-[52px] w-full rounded-[12px] text-[15px] font-bold"
+              disabled={
+                !state.focus.trim() || actionsWithoutSchedule.length > 0
+              }
+            >
+              <Save className="mr-2 h-4 w-4" />
+              Confirmar semana
+            </Button>
           </div>
         )}
 
         {step === 4 && (
-          <div className="performance-card flex flex-col items-center p-10 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-green-bg)] text-[var(--color-green)]">
+          <div className="semana-card flex flex-col items-center p-10 text-center">
+            <div className="grid h-14 w-14 place-items-center rounded-full bg-[#F3E9E1] text-[#76574A]">
               <CheckCircle2 className="h-7 w-7" />
             </div>
-            <h2 className="font-display mt-4 text-2xl font-semibold">
+            <h2 className="semana-title mt-4 text-[26px] leading-tight">
               Semana planejada e agendada
             </h2>
             <p className="mt-2 max-w-lg text-sm text-muted-foreground">
@@ -1165,17 +1338,17 @@ export default function WeeklyPlanningPage() {
               {weekLabel(weekDays[0], weekDays[6])}. Todas possuem horário
               protegido no calendário.
             </p>
-            <div className="mt-6 w-full max-w-xl rounded-xl bg-[var(--brand-light)] p-5 text-left">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--brand-accent)]">
+            <div className="mt-6 w-full max-w-xl rounded-[16px] bg-[#F7F7F8] p-5 text-left">
+              <div className="semana-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#76574A]">
                 Foco da semana
               </div>
               <p className="mt-2 text-sm font-medium">{state.focus}</p>
             </div>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
-              <Button variant="outline" onClick={() => setStep(1)}>
+              <Button variant="outline" className="min-h-11 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white font-bold text-[#1C1C1E] hover:bg-[#F7ECE5]" onClick={() => setStep(1)}>
                 Revisar planejamento
               </Button>
-              <Button asChild className="brand-button">
+              <Button asChild className="semana-primary min-h-11 rounded-[12px]">
                 <Link to={`/calendario?semana=${weekStartISO}`}>
                   <CalendarDays className="mr-2 h-4 w-4" />
                   Abrir calendário desta semana
@@ -1252,29 +1425,38 @@ function WeekSelector({
   onDefault: () => void;
 }) {
   return (
-    <section className="performance-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-          Semana que está sendo planejada
-        </div>
-        <div className="font-display mt-1 text-xl font-semibold capitalize">
-          {weekLabel(start, end)}
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          No domingo, o planejamento abre automaticamente a próxima semana.
-        </p>
-      </div>
-      <div className="flex items-center gap-1">
-        <Button size="icon" variant="outline" onClick={onPrevious}>
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
-        <Button variant="outline" onClick={onDefault}>
-          Semana de referência
-        </Button>
-        <Button size="icon" variant="outline" onClick={onNext}>
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-      </div>
+    <section
+      aria-label="Semana que está sendo planejada"
+      className="flex flex-wrap items-center gap-1"
+    >
+      <span className="semana-mono mr-1 text-[11px] uppercase tracking-[0.12em] text-[#66666D]">
+        {weekLabel(start, end)}
+      </span>
+      <Button
+        size="icon"
+        variant="outline"
+        aria-label="Semana anterior"
+        className="h-11 w-11 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white text-[#1C1C1E] hover:bg-[#F7ECE5]"
+        onClick={onPrevious}
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </Button>
+      <Button
+        variant="outline"
+        className="min-h-11 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white font-bold text-[#1C1C1E] hover:bg-[#F7ECE5]"
+        onClick={onDefault}
+      >
+        Semana de referência
+      </Button>
+      <Button
+        size="icon"
+        variant="outline"
+        aria-label="Próxima semana"
+        className="h-11 w-11 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white text-[#1C1C1E] hover:bg-[#F7ECE5]"
+        onClick={onNext}
+      >
+        <ChevronRight className="h-4 w-4" />
+      </Button>
     </section>
   );
 }
@@ -1290,28 +1472,28 @@ function ImpactMatrix({
 }) {
   return (
     <div>
-      <div className="relative h-[390px] overflow-hidden rounded-2xl border bg-[var(--brand-light)]">
+      <div className="relative h-[390px] overflow-hidden rounded-[16px] border border-[rgba(20,20,24,0.09)] bg-[#F7F7F8]">
         <div className="absolute inset-x-1/2 inset-y-0 w-px bg-border" />
         <div className="absolute inset-y-1/2 inset-x-0 h-px bg-border" />
         <QuadrantLabel
           label="FAZER PRIMEIRO"
           className="left-4 top-4"
-          color="var(--color-green)"
+          color="#6D5043"
         />
         <QuadrantLabel
           label="PLANEJAR"
           className="right-4 top-4"
-          color="var(--brand-navy)"
+          color="#76574A"
         />
         <QuadrantLabel
           label="ENCAIXAR"
           className="bottom-4 left-4"
-          color="var(--brand-accent)"
+          color="#8B6B5B"
         />
         <QuadrantLabel
           label="REAVALIAR"
           className="bottom-4 right-4"
-          color="var(--color-red)"
+          color="#66666D"
         />
         <span className="absolute left-2 top-1/2 -translate-y-1/2 -rotate-90 text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
           Impacto →
@@ -1334,7 +1516,7 @@ function ImpactMatrix({
               onClick={() => onToggle(task.id)}
               className={`absolute flex h-9 w-9 -translate-x-1/2 translate-y-1/2 items-center justify-center rounded-full border-2 text-xs font-bold text-white shadow-lg transition hover:z-20 hover:scale-125 ${
                 escolhida
-                  ? "z-10 scale-110 border-[var(--brand-dark)] ring-4 ring-[var(--brand-accent)]/30"
+                  ? "z-10 scale-110 border-[#1C1C1E] ring-4 ring-[rgba(139,107,91,0.35)]"
                   : "border-white"
               }`}
               style={{
@@ -1348,9 +1530,8 @@ function ImpactMatrix({
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Clique nos pontos para pôr ou tirar a ação da semana. Verde indica alto
-        impacto com menor esforço.
+      <p className="mt-3 text-[12px] text-[#66666D]">
+        Clique nos pontos para pôr ou tirar a ação da semana. Marrom escuro indica alto impacto com menor esforço.
       </p>
     </div>
   );
@@ -1387,14 +1568,17 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="performance-card p-5 md:p-7">
-      <div className="mb-6 flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-accent-soft)] text-[var(--brand-accent)]">
+    <section className="semana-card p-6">
+      <div className="mb-5 flex items-start gap-4">
+        <span
+          aria-hidden="true"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[rgba(122,92,77,0.13)] text-[#76574A]"
+        >
           {icon}
-        </div>
-        <div>
-          <h2 className="font-display text-xl font-semibold">{title}</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
+        </span>
+        <div className="min-w-0">
+          <h2 className="semana-title text-[26px] leading-tight">{title}</h2>
+          <p className="mt-1 text-[13px] text-[#66666D]">{subtitle}</p>
         </div>
       </div>
       {children}
@@ -1414,44 +1598,35 @@ function Field({
   placeholder: string;
 }) {
   return (
-    <label className="mb-5 block last:mb-0">
-      <span className="mb-2 block text-sm font-semibold">{label}</span>
+    <label className="block">
+      <span className="mb-2 block text-[14px] font-bold">{label}</span>
       <Textarea
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="min-h-24 resize-none"
+        className="min-h-[72px] resize-y rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white p-3 text-[14px] font-normal focus-visible:ring-[#7A5C4D]"
       />
     </label>
   );
 }
 
 function Next({
+  label = "Continuar",
   onClick,
   disabled,
 }: {
+  label?: string;
   onClick: () => void;
   disabled?: boolean;
 }) {
   return (
-    <div className="flex justify-end">
-      <Button onClick={onClick} disabled={disabled} className="brand-button">
-        Continuar
-        <ChevronRight className="ml-2 h-4 w-4" />
-      </Button>
-    </div>
-  );
-}
-
-function MiniMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="performance-card p-4">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
-      <div className="font-display mt-1 text-2xl font-semibold text-[var(--brand-primary)]">
-        {value}
-      </div>
-    </div>
+    <Button
+      onClick={onClick}
+      disabled={disabled}
+      className="semana-primary min-h-12 w-full rounded-[12px] text-[15px] font-bold"
+    >
+      {label}
+      <ChevronRight className="ml-2 h-4 w-4" />
+    </Button>
   );
 }
