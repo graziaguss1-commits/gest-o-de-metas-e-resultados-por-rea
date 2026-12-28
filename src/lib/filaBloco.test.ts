@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparFila, entradasDaGrade, ordenarFila, rotuloJanela, type ItemFila } from "@/lib/filaBloco";
+import { agruparFila, entradasDaGrade, ordenarFila, rotuloCurtoJanela, rotuloJanela, type ItemFila } from "@/lib/filaBloco";
 
 const tarefa = (extra: Partial<ItemFila> & { titulo: string }): ItemFila => ({
   inicio: "09:00",
@@ -77,5 +77,12 @@ describe("rotuloJanela", () => {
   it("mostra a janela sem minuto a minuto", () => {
     expect(rotuloJanela("09:00", "10:00")).toBe("Bloco das 9h às 10h");
     expect(rotuloJanela("14:00", "14:45")).toBe("Bloco das 14h às 14h45");
+  });
+});
+
+describe("rotuloCurtoJanela", () => {
+  it("mostra so a janela no topo do card", () => {
+    expect(rotuloCurtoJanela("09:00", "10:00")).toBe("9h às 10h");
+    expect(rotuloCurtoJanela("15:00", "15:45")).toBe("15h às 15h45");
   });
 });
