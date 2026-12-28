@@ -26,3 +26,19 @@ describe("medição de metas", () => {
     expect(getMetricType({ unidade: "leads" })).toBe("quantidade");
   });
 });
+
+describe("leitura simplificada das metas de 2027", () => {
+  it("extrai a ação semanal da descrição", async () => {
+    const { acaoSemanalDaMeta, ehMeta2027, proximoPassoDaMeta } = await import("./metas");
+    expect(
+      acaoSemanalDaMeta("Resultado do ano. Ação semanal sob seu controle: revisar indicadores toda semana."),
+    ).toContain("Revisar indicadores");
+    expect(acaoSemanalDaMeta("Só contexto, sem ação.")).toBeNull();
+    expect(acaoSemanalDaMeta(null)).toBeNull();
+    expect(ehMeta2027({ data_inicio: "2027-01-01" })).toBe(true);
+    expect(ehMeta2027({ data_inicio: "2026-01-01" })).toBe(false);
+    expect(
+      proximoPassoDaMeta({ descricao: null, status: "verde", metric_type: "quantidade", unidade: "itens" }),
+    ).toContain("Definir a ação semanal");
+  });
+});

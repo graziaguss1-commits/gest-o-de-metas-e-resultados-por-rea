@@ -16,7 +16,7 @@ import { LancarResultadoModal } from "@/components/metas/LancarResultadoModal";
 import { HistoricoModal } from "@/components/metas/HistoricoModal";
 import { toast } from "sonner";
 import { useArquivarMeta, useMetas, useMetasArquivadas } from "@/hooks/useMetas";
-import { AREAS, PERIODICIDADES, type MetaWithResponsavel, type Status } from "@/lib/metas";
+import { AREAS, ehMeta2027, type MetaWithResponsavel, type Status } from "@/lib/metas";
 import { cn } from "@/lib/utils";
 
 const STATUS_FILTERS: { value: "todas" | Status; label: string }[] = [
@@ -38,27 +38,54 @@ export default function MetasPage() {
   const [editMeta, setEditMeta] = useState<MetaWithResponsavel | null>(null);
 
   const [filtroArea, setFiltroArea] = useState<string>("todas");
-  const [filtroPeriod, setFiltroPeriod] = useState<string>("todas");
+  // Padrão 2027 quando essas metas existem. As antigas continuam a um
+  // toque, em Todas, sem apagar nada.
+  const [escopo, setEscopo] = useState<"2027" | "todas">("2027");
   const [filtroStatus, setFiltroStatus] = useState<"todas" | Status>("todas");
+
+  const tem2027 = useMemo(() => (metas ?? []).some(ehMeta2027), [metas]);
+  const areasPresentes = useMemo(
+    () => [...new Set((metas ?? []).map((m) => m.area))].sort((a, b) => {
+      const ia = (AREAS as readonly string[]).indexOf(a);
+      const ib = (AREAS as readonly string[]).indexOf(b);
+      if (ia === -1 && ib === -1) return a.localeCompare(b, "pt-BR");
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
+    }),
+    [metas],
+  );
 
   const filtered = useMemo(() => {
     const items = metas ?? [];
     return items.filter((m) => {
+      if (tem2027 && escopo === "2027" && !ehMeta2027(m)) return false;
       if (filtroArea !== "todas" && m.area !== filtroArea) return false;
-      if (filtroPeriod !== "todas" && m.periodicidade !== filtroPeriod) return false;
       if (filtroStatus !== "todas" && m.status !== filtroStatus) return false;
       return true;
     });
-  }, [metas, filtroArea, filtroPeriod, filtroStatus]);
+  }, [metas, tem2027, escopo, filtroArea, filtroStatus]);
+
+  const porArea = useMemo(() => {
+    const grupos = new Map<string, MetaWithResponsavel[]>();
+    for (const meta of filtered) {
+      const lista = grupos.get(meta.area) ?? [];
+      lista.push(meta);
+      grupos.set(meta.area, lista);
+    }
+    return areasPresentes
+      .filter((area) => grupos.has(area))
+      .map((area) => ({ area, metas: grupos.get(area)! }));
+  }, [filtered, areasPresentes]);
 
   return (
     <AppShell>
       <div className="space-y-5">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-2xl font-bold">Minhas Metas</h1>
+            <h1 className="text-2xl font-bold">{tem2027 && escopo === "2027" ? "Metas 2027" : "Minhas Metas"}</h1>
             <p className="text-sm text-muted-foreground">
-              {metas?.length ?? 0} {metas?.length === 1 ? "meta" : "metas"} cadastradas
+              {filtered.length} {filtered.length === 1 ? "meta" : "metas"} em leitura. Resultado, ação semanal e ritmo em cada card.
             </p>
           </div>
           <Button
@@ -81,7 +108,7 @@ export default function MetasPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="todas">Todas as áreas</SelectItem>
-                {AREAS.map((a) => (
+                {areasPresentes.map((a) => (
                   <SelectItem key={a} value={a}>
                     {a}
                   </SelectItem>
@@ -90,22 +117,29 @@ export default function MetasPage() {
             </Select>
           </div>
 
-          <div className="space-y-1.5 min-w-[160px]">
-            <label className="text-xs font-medium text-muted-foreground">Período</label>
-            <Select value={filtroPeriod} onValueChange={setFiltroPeriod}>
-              <SelectTrigger className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todas">Todos os períodos</SelectItem>
-                {PERIODICIDADES.map((p) => (
-                  <SelectItem key={p} value={p} className="capitalize">
-                    {p}
-                  </SelectItem>
+          {tem2027 && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Ano</label>
+              <div className="flex gap-1.5">
+                {(["2027", "todas"] as const).map((valor) => (
+                  <button
+                    key={valor}
+                    type="button"
+                    onClick={() => setEscopo(valor)}
+                    className={cn(
+                      "text-xs font-medium px-3 py-1.5 rounded-full border transition-colors",
+                      escopo === valor
+                        ? "border-transparent text-white"
+                        : "border-border bg-card hover:bg-muted/60",
+                    )}
+                    style={escopo === valor ? { backgroundColor: "var(--color-blue)" } : undefined}
+                  >
+                    {valor === "2027" ? "2027" : "Todas"}
+                  </button>
                 ))}
-              </SelectContent>
-            </Select>
-          </div>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-1.5 flex-1 min-w-[220px]">
             <label className="text-xs font-medium text-muted-foreground">Status</label>
@@ -159,17 +193,20 @@ export default function MetasPage() {
           </div>
         ) : filtered.length === 0 ? (
           <EmptyState
-            hasFilters={filtroArea !== "todas" || filtroPeriod !== "todas" || filtroStatus !== "todas"}
+            hasFilters={filtroArea !== "todas" || filtroStatus !== "todas" || (tem2027 && escopo === "2027")}
             onNova={() => setNovaOpen(true)}
             onClear={() => {
               setFiltroArea("todas");
-              setFiltroPeriod("todas");
+              setEscopo("todas");
               setFiltroStatus("todas");
             }}
           />
         ) : (
-          <div className="space-y-3">
-            {filtered.map((meta) => (
+          <div className="space-y-6">
+            {porArea.map((grupo) => (
+              <section key={grupo.area} className="space-y-3">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">{grupo.area}</h2>
+                {grupo.metas.map((meta) => (
               <MetaCard
                 key={meta.id}
                 meta={meta}
@@ -183,6 +220,8 @@ export default function MetasPage() {
                   setNovaOpen(true);
                 }}
               />
+                ))}
+              </section>
             ))}
           </div>
         )}

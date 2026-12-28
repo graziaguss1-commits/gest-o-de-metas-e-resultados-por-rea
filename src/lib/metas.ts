@@ -271,3 +271,62 @@ export function prazoEmPalavras(dataFim: string, hoje = new Date()): string {
   const meses = Math.round(atraso / 30);
   return `venceu há ${meses} meses`;
 }
+
+/**
+ * A ação semanal sob controle, lida da descrição da meta.
+ *
+ * Nesta fase não há coluna nova no banco: a descrição já guarda esse texto
+ * nas metas de 2027. A leitura procura a frase que fala da ação semanal ou
+ * do que está sob controle. Sem frase, devolve null e a tela diz que está
+ * a definir, em vez de inventar uma ação.
+ */
+export function acaoSemanalDaMeta(descricao: string | null | undefined): string | null {
+  const texto = (descricao ?? "").trim();
+  if (!texto) return null;
+  const frases = texto
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((f) => f.trim().replace(/^[-•*]\s*/, ""))
+    .filter(Boolean);
+  const marcadores = [
+    "ação semanal",
+    "acao semanal",
+    "sob seu controle",
+    "sob meu controle",
+    "toda semana",
+    "por semana",
+  ];
+  const achada = frases.find((f) =>
+    marcadores.some((m) => f.toLowerCase().includes(m)),
+  );
+  if (!achada) return null;
+  const limpa = achada
+    .replace(/^ação semanal( sob (seu|meu) controle)?\s*[:-]\s*/i, "")
+    .trim();
+  return limpa ? limpa.charAt(0).toUpperCase() + limpa.slice(1) : null;
+}
+
+/**
+ * Próximo passo de 2 minutos, por regra simples e honesta.
+ *
+ * Não promete o que o sistema não sabe: sem ação semanal definida, o passo
+ * é definir. Com ação, o passo é abrir a semana e deixar o bloco pronto.
+ */
+export function proximoPassoDaMeta(
+  meta: Pick<MetaWithResponsavel, "descricao" | "status" | "metric_type" | "unidade">,
+): string {
+  if (!acaoSemanalDaMeta(meta.descricao)) {
+    return "Definir a ação semanal desta meta.";
+  }
+  if (meta.status === "vermelho") {
+    return "Abrir a meta e escolher o menor ajuste desta semana.";
+  }
+  if (ehHabito(meta)) {
+    return "Deixar o próximo bloco pronto na semana.";
+  }
+  return "Registrar o avanço desta semana ou deixar o bloco pronto.";
+}
+
+/** Meta que começa em 2027, para a leitura simplificada do ano. */
+export function ehMeta2027(meta: Pick<Meta, "data_inicio">): boolean {
+  return meta.data_inicio.startsWith("2027-");
+}
