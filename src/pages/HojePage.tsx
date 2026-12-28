@@ -11,6 +11,7 @@ import {
   Play,
   Star,
   Target,
+  MoreHorizontal,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { GradeHoras } from "@/components/hoje/GradeHoras";
@@ -47,6 +48,7 @@ import {
   segundosDoCronometro,
 } from "@/lib/agenda";
 import { getFrequencia, quantidadePorExecucao } from "@/lib/execucao";
+import { agruparFila, rotuloJanela } from "@/lib/filaBloco";
 import {
   cumprimentoAgenda,
   escolherPrioridadeDoDia,
@@ -101,6 +103,11 @@ export default function HojePage() {
     [blocosDoDia],
   );
   const ocupadosGoogle = blocosDoDia.length - blocosHoje.length;
+  // Ancora mais fila: tarefas na mesma ancora viram um bloco com janela e
+  // ordem numerada. A grade fica com o resto, sem chips soltos no mesmo horario.
+  const gruposFila = useMemo(() => agruparFila(blocosDoDia), [blocosDoDia]);
+  const filasDoDia = gruposFila.filter((g) => g.agrupado);
+  const blocosGrade = gruposFila.filter((g) => !g.agrupado).flatMap((g) => g.itens);
   /** Legenda: só as áreas que têm bloco hoje, na ordem em que aparecem. */
   const areasDoDia = useMemo(() => {
     const vistas = new Map<string, string>();
@@ -456,8 +463,51 @@ export default function HojePage() {
             <p className="py-6 text-center text-sm text-muted-foreground">Sem blocos hoje.</p>
           ) : (
             <>
+
+              {filasDoDia.map((grupo) => (
+                <div key={grupo.inicio} className="mb-3 rounded-xl border bg-muted/30 p-3">
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="text-xs font-bold">{rotuloJanela(grupo.inicio, grupo.fimJanela)}</h3>
+                    <span className="text-[11px] text-muted-foreground">Fila por prioridade, dentro desta janela</span>
+                  </div>
+                  <ol className="space-y-1.5">
+                    {grupo.itens.map((bloco, indice) => {
+                      const aberto = blocoAberto === bloco.id;
+                      const inicio = inicioLocal(bloco.id);
+                      const timerAtivo = bloco.agendamento ? Boolean(bloco.agendamento.cronometro_iniciado_em) : Boolean(inicio);
+                      return (
+                        <li key={bloco.id} className="rounded-lg border bg-card px-2.5 py-2">
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary-soft)] text-[11px] font-bold text-[var(--brand-primary)]">{indice + 1}</span>
+                            <div className="min-w-0 flex-1">
+                              <div className={`truncate text-xs font-semibold ${bloco.concluido ? "line-through" : ""}`}>{bloco.titulo}</div>
+                              {bloco.area && <div className="truncate text-[10px] text-muted-foreground">{bloco.area}</div>}
+                            </div>
+                            <Button size="sm" variant="outline" className="h-7 w-7 shrink-0 rounded-full p-0" aria-label={timerAtivo ? "Pausar" : "Iniciar"} disabled={alternarCronometro.isPending || bloco.concluido} onClick={() => alternarTimer(bloco)}>
+                              {timerAtivo ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                            </Button>
+                            <Button size="sm" variant="outline" className="h-7 w-7 shrink-0 rounded-full p-0" aria-label="Concluir" disabled={concluindoId === bloco.id || bloco.concluido} onClick={() => marcarFeito(bloco)}>
+                              {concluindoId === bloco.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                            </Button>
+                            <Button size="sm" variant="ghost" className="h-7 w-7 shrink-0 rounded-full p-0" aria-label="Mais opções" onClick={() => setBlocoAberto(aberto ? null : bloco.id)}>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </div>
+                          {aberto && (bloco.primeiroPasso || bloco.versaoMinima) && (
+                            <div className="mt-2 space-y-1 border-t pt-2 text-[11px] leading-snug">
+                              {bloco.primeiroPasso && <div><span className="font-semibold">Primeiro passo:</span> {bloco.primeiroPasso}</div>}
+                              {bloco.versaoMinima && <div><span className="font-semibold">Mínimo:</span> {bloco.versaoMinima}</div>}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              ))}
+              {blocosGrade.length > 0 && (
               <GradeHoras
-                blocos={blocosDoDia}
+                blocos={blocosGrade}
                 agora={agora}
                 abertoId={blocoAberto}
                 onAbrir={setBlocoAberto}
@@ -715,6 +765,7 @@ export default function HojePage() {
                   );
                 }}
               />
+              )}
               <p className="mt-3 border-t pt-3 text-[11px] text-muted-foreground">
                 Toque num bloco para abrir, arraste para mudar o horário. Registrar o motivo explica o que houve, mas não marca o bloco como feito.
               </p>

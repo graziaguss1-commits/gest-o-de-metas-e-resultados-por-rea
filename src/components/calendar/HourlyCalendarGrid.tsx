@@ -7,6 +7,7 @@ import type { Tarefa } from "@/lib/metas";
 import { formatDuracao, hhmm, horaFim } from "@/lib/agenda";
 import { TaskTimerButton } from "@/components/calendar/TaskTimerButton";
 import type { GoogleBusyBlock } from "@/hooks/useGoogleCalendar";
+import { agruparFila, rotuloJanela } from "@/lib/filaBloco";
 
 const START = 6;
 const END = 22;
@@ -223,6 +224,27 @@ export function HourlyCalendarGrid({
           );
           const fixed = compromissos.filter((item) => item.data === data);
           const google = googleBusy.filter((item) => item.data === data);
+          // Ancora mais fila: tarefas na mesma ancora viram um bloco com
+          // janela e ordem numerada, em vez de chips soltos no mesmo horario.
+          type ItemGrade =
+            | { kind: "plano"; id: string; inicio: string; fim: string; tipo: "plano"; ordem?: number | null; impacto?: number | null; esforco?: number | null; titulo: string }
+            | { kind: "avulsa"; id: string; inicio: string; fim: string; tipo: "avulsa"; impacto?: number | null; esforco?: number | null; titulo: string };
+          const itensGrade: ItemGrade[] = [
+            ...tasks.flatMap((item) => {
+              const task = taskById.get(item.tarefa_id);
+              if (!task) return [];
+              const inicio = hhmm(item.hora_inicio);
+              return [{ kind: "plano" as const, id: item.id, inicio, fim: horaFim(inicio, item.duracao_minutos), tipo: "plano" as const, ordem: task.ordem, impacto: task.impacto, esforco: task.esforco, titulo: task.descricao }];
+            }),
+            ...standalone.map((item) => {
+              const inicio = hhmm(item.hora_inicio as string);
+              return { kind: "avulsa" as const, id: item.id, inicio, fim: horaFim(inicio, item.duracao_minutos as number), tipo: "avulsa" as const, impacto: item.impacto, esforco: item.esforco, titulo: item.descricao };
+            }),
+          ];
+          const gruposGrade = agruparFila(itensGrade);
+          const filasGrade = gruposGrade.filter((g) => g.agrupado);
+          const idsAgrupados = new Set(filasGrade.flatMap((g) => g.itens.map((i) => `${i.kind}:${i.id}`)));
+          const alturaFila = (quantidade: number) => 24 + quantidade * 30;
           const criarSeed = (
             key: string,
             inicio: string,
@@ -237,20 +259,14 @@ export function HourlyCalendarGrid({
             ),
           });
           const layouts = calcularLayouts([
-            ...tasks.map((item) =>
-              criarSeed(
-                `plano:${item.id}`,
-                item.hora_inicio,
-                item.duracao_minutos,
-              ),
-            ),
-            ...standalone.map((item) =>
-              criarSeed(
-                `avulsa:${item.id}`,
-                item.hora_inicio as string,
-                item.duracao_minutos as number,
-              ),
-            ),
+            ...gruposGrade.map((grupo) => {
+              const seed = criarSeed(
+                grupo.agrupado ? `fila:${grupo.inicio}` : `${grupo.itens[0].kind}:${grupo.itens[0].id}`,
+                grupo.inicio,
+                minutesOf(grupo.fimJanela) - minutesOf(grupo.inicio),
+              );
+              return grupo.agrupado ? { ...seed, height: Math.max(seed.height, alturaFila(grupo.itens.length)) } : seed;
+            }),
             ...fixed.map((item) =>
               criarSeed(
                 `compromisso:${item.id}`,
@@ -283,7 +299,44 @@ export function HourlyCalendarGrid({
                 />
               ))}
 
-              {tasks.map((item) => {
+
+              {filasGrade.map((grupo) => {
+                const layout = layouts.get(`fila:${grupo.inicio}`)!;
+                return (
+                  <div key={`fila-${grupo.inicio}`} className="absolute z-10 overflow-hidden rounded-lg border border-[var(--brand-primary)]/30 bg-card shadow-sm" style={estiloDoLayout(layout)}>
+                    <div className="flex items-baseline justify-between gap-2 border-b bg-[var(--brand-primary-soft)] px-2 py-1">
+                      <span className="truncate text-[10px] font-bold text-[var(--brand-primary)]">{rotuloJanela(grupo.inicio, grupo.fimJanela)}</span>
+                      <span className="shrink-0 text-[9px] text-muted-foreground">fila por prioridade</span>
+                    </div>
+                    <ol>
+                      {grupo.itens.map((item, indice) => {
+                        const agendamento = item.kind === "plano" ? tasks.find((t) => t.id === item.id) : undefined;
+                        const avulsa = item.kind === "avulsa" ? standalone.find((a) => a.id === item.id) : undefined;
+                        const concluido = item.kind === "plano" ? completedActionIds.has(item.id) : Boolean(avulsa?.concluida);
+                        const abrir = () => (item.kind === "plano" ? onOpenAction(item.id) : onOpenStandaloneAction(item.id));
+                        return (
+                          <li key={`${item.kind}-${item.id}`} className="flex items-center gap-1.5 border-b border-border/50 px-2 last:border-b-0" style={{ height: 30 }}>
+                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary-soft)] text-[9px] font-bold text-[var(--brand-primary)]">{indice + 1}</span>
+                            <button type="button" className={`min-w-0 flex-1 truncate text-left text-[11px] font-semibold ${concluido ? "line-through opacity-70" : ""}`} title={item.titulo} onClick={abrir}>{item.titulo}</button>
+                            {agendamento && !concluido && (
+                              <TaskTimerButton agendamento={agendamento} pending={timerPendingId === item.id || completingActionId === item.id} className="h-5 w-5 shrink-0 justify-center px-0" onToggle={onToggleTimer} />
+                            )}
+                            <button type="button" aria-label={concluido ? "Concluído" : "Marcar como feito"} title={concluido ? "Concluído" : "Marcar como feito"} disabled={concluido || completingActionId === item.id}
+                              onClick={() => (item.kind === "plano" ? onMarkActionDone(item.id) : onToggleStandaloneAction(item.id, !avulsa?.concluida))}
+                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border bg-card/90 hover:border-[var(--color-green)]">
+                              {completingActionId === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                            </button>
+                            <button type="button" aria-label="Mais opções" title="Mais opções" onClick={abrir} className="shrink-0 text-muted-foreground">
+                              <MoreHorizontal className="h-3.5 w-3.5" />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                );
+              })}
+              {tasks.filter((item) => !idsAgrupados.has(`plano:${item.id}`)).map((item) => {
                 const task = taskById.get(item.tarefa_id);
                 if (!task) return null;
                 const completed = completedActionIds.has(item.id);
@@ -403,7 +456,7 @@ export function HourlyCalendarGrid({
                 );
               })}
 
-              {standalone.map((action) => {
+              {standalone.filter((action) => !idsAgrupados.has(`avulsa:${action.id}`)).map((action) => {
                 const start = action.hora_inicio as string;
                 const duration = action.duracao_minutos as number;
                 const layout = layouts.get(`avulsa:${action.id}`)!;

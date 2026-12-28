@@ -28,6 +28,9 @@ export type BlocoAgendaDia = {
   primeiroPasso?: string | null;
   /** Apenas para blocos de plano: critério mínimo de entrega. */
   versaoMinima?: string | null;
+  ordem?: number | null;
+  impacto?: number | null;
+  esforco?: number | null;
 };
 
 type AgendaOptions = {
@@ -61,6 +64,9 @@ export function useAgendaPeriodo(
         area: string | null;
         primeiroPasso: string | null;
         versaoMinima: string | null;
+        ordem: number;
+        impacto: number;
+        esforco: number;
       }
     >();
     planos.forEach((plano) =>
@@ -71,6 +77,9 @@ export function useAgendaPeriodo(
           area: plano.meta?.area ?? null,
           primeiroPasso: tarefa.primeiro_passo,
           versaoMinima: tarefa.versao_minima,
+          ordem: tarefa.ordem,
+          impacto: tarefa.impacto,
+          esforco: tarefa.esforco,
         }),
       ),
     );
@@ -108,6 +117,9 @@ export function useAgendaPeriodo(
           agendamento: item,
           primeiroPasso: tarefa?.primeiroPasso ?? null,
           versaoMinima: tarefa?.versaoMinima ?? null,
+          ordem: tarefa?.ordem ?? null,
+          impacto: tarefa?.impacto ?? null,
+          esforco: tarefa?.esforco ?? null,
         };
       });
 
@@ -134,6 +146,8 @@ export function useAgendaPeriodo(
           tipo: "avulsa",
           area: action.area ?? null,
           concluido: action.concluida,
+          impacto: action.impacto,
+          esforco: action.esforco,
         };
       });
 
