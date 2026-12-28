@@ -1,5 +1,6 @@
 export type PlanoComTarefas = {
   meta_id?: string | null;
+  meta?: { arquivada_em?: string | null } | null;
   tarefas: { concluida?: boolean | null }[];
 };
 
@@ -26,4 +27,24 @@ export function contagemTarefas(planos: PlanoComTarefas[]): {
     }
   }
   return { concluidas, total };
+}
+
+/**
+ * Lista geral não mostra plano de meta finalizada ou arquivada.
+ * Com filtro explícito pela meta, mostra mesmo arquivada, para ela poder
+ * consultar depois as tarefas que ficaram guardadas.
+ */
+export function planosVisiveis<T extends PlanoComTarefas>(
+  planos: T[],
+  metaId: string | null | undefined,
+): T[] {
+  if (metaId) return filtrarPlanosDaMeta(planos, metaId);
+  return planos.filter((plano) => !plano.meta?.arquivada_em);
+}
+
+/** Rótulo do botão de um toque que registra uma execução hoje. */
+export function rotuloMarcarRealizado(quantidadePlanejada: number | null | undefined): string {
+  return Number(quantidadePlanejada ?? 1) > 1
+    ? "Marcar +1 realizado"
+    : "Marcar realizado";
 }

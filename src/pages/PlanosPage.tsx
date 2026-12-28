@@ -5,25 +5,35 @@ import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePlanos } from "@/hooks/usePlanos";
-import { useMetas } from "@/hooks/useMetas";
+import { useMetas, useMetasArquivadas } from "@/hooks/useMetas";
 import { PlanoCard } from "@/components/planos/PlanoCard";
 import { NovoPlanoModal } from "@/components/planos/NovoPlanoModal";
-import { contagemTarefas, filtrarPlanosDaMeta } from "@/lib/planosMeta";
+import { contagemTarefas, planosVisiveis } from "@/lib/planosMeta";
 
 export default function PlanosPage() {
-  const { data: planos, isLoading, isError, refetch } = usePlanos();
-  const { data: metas } = useMetas();
-  const [novoOpen, setNovoOpen] = useState(false);
   const [searchParams] = useSearchParams();
   const metaId = searchParams.get("meta");
+  // Filtro explícito pela meta mostra também meta finalizada ou arquivada,
+  // para consultar depois as tarefas guardadas. Sem filtro, arquivadas
+  // continuam fora da lista geral.
+  const { data: planos, isLoading, isError, refetch } = usePlanos({
+    incluirArquivadas: !!metaId,
+  });
+  const { data: metas } = useMetas();
+  const { data: arquivadas } = useMetasArquivadas();
+  const [novoOpen, setNovoOpen] = useState(false);
 
   const visiveis = useMemo(
-    () => filtrarPlanosDaMeta(planos ?? [], metaId),
+    () => planosVisiveis(planos ?? [], metaId),
     [planos, metaId],
   );
   const tarefas = contagemTarefas(visiveis);
+  const metaArquivada = metaId
+    ? (arquivadas?.find((meta) => meta.id === metaId) ?? null)
+    : null;
   const nomeMeta = metaId
     ? (metas?.find((meta) => meta.id === metaId)?.nome ??
+      metaArquivada?.nome ??
       visiveis[0]?.meta?.nome ??
       null)
     : null;
@@ -60,15 +70,22 @@ export default function PlanosPage() {
               {tarefas.concluidas} de {tarefas.total}{" "}
               {tarefas.total === 1 ? "tarefa concluída" : "tarefas concluídas"}
             </p>
+            {metaArquivada && (
+              <p className="mt-2 inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
+                Meta finalizada ou arquivada · tarefas guardadas para consulta
+              </p>
+            )}
           </div>
-          <Button
-            onClick={() => setNovoOpen(true)}
-            style={{ backgroundColor: "var(--color-blue)", color: "white" }}
-            className="hover:opacity-90"
-          >
-            <Plus className="h-4 w-4 mr-1.5" />
-            {metaId ? "Novo plano desta meta" : "Novo plano"}
-          </Button>
+          {!metaArquivada && (
+            <Button
+              onClick={() => setNovoOpen(true)}
+              style={{ backgroundColor: "var(--color-blue)", color: "white" }}
+              className="hover:opacity-90"
+            >
+              <Plus className="h-4 w-4 mr-1.5" />
+              {metaId ? "Novo plano desta meta" : "Novo plano"}
+            </Button>
+          )}
         </div>
 
         {isLoading ? (
@@ -86,6 +103,7 @@ export default function PlanosPage() {
         ) : visiveis.length === 0 ? (
           <EmptyState
             filtrado={!!metaId}
+            arquivada={!!metaArquivada}
             nomeMeta={nomeMeta}
             onNovo={() => setNovoOpen(true)}
           />
@@ -110,10 +128,12 @@ export default function PlanosPage() {
 
 function EmptyState({
   filtrado,
+  arquivada,
   nomeMeta,
   onNovo,
 }: {
   filtrado: boolean;
+  arquivada: boolean;
   nomeMeta: string | null;
   onNovo: () => void;
 }) {
@@ -129,18 +149,22 @@ function EmptyState({
         {filtrado ? "Esta meta ainda não tem tarefas" : "Nenhum plano de ação ainda"}
       </h2>
       <p className="text-sm text-muted-foreground max-w-md">
-        {filtrado
-          ? `Crie o primeiro plano${nomeMeta ? ` de ${nomeMeta}` : " desta meta"} com as tarefas que fazem a meta andar. Ele já nasce vinculado a ela.`
-          : "Crie planos para organizar entregas vinculadas a metas, ou peça à IA para gerar um plano a partir da análise de uma meta em risco."}
+        {arquivada
+          ? "Esta meta foi finalizada ou arquivada sem planos vinculados. Nada foi apagado, só não havia tarefa guardada nela."
+          : filtrado
+            ? `Crie o primeiro plano${nomeMeta ? ` de ${nomeMeta}` : " desta meta"} com as tarefas que fazem a meta andar. Ele já nasce vinculado a ela.`
+            : "Crie planos para organizar entregas vinculadas a metas, ou peça à IA para gerar um plano a partir da análise de uma meta em risco."}
       </p>
-      <Button
-        onClick={onNovo}
-        style={{ backgroundColor: "var(--color-blue)", color: "white" }}
-        className="hover:opacity-90"
-      >
-        <Plus className="h-4 w-4 mr-1.5" />
-        {filtrado ? "Criar primeiro plano desta meta" : "Criar primeiro plano"}
-      </Button>
+      {!arquivada && (
+        <Button
+          onClick={onNovo}
+          style={{ backgroundColor: "var(--color-blue)", color: "white" }}
+          className="hover:opacity-90"
+        >
+          <Plus className="h-4 w-4 mr-1.5" />
+          {filtrado ? "Criar primeiro plano desta meta" : "Criar primeiro plano"}
+        </Button>
+      )}
     </div>
   );
 }

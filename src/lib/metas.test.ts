@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   extrairAprendizadoFinalizacao,
+  faixaAtingimento,
   formatProgresso,
   getMetricType,
   montarComentarioFinalizacao,
@@ -85,5 +86,15 @@ describe("finalizar e ver resultado", () => {
       "Cobrar indicador toda semana.",
     );
     expect(extrairAprendizadoFinalizacao([])).toBeNull();
+  });
+});
+
+describe("faixaAtingimento", () => {
+  it("classifica o fechamento sem tom de punição", () => {
+    expect(faixaAtingimento(100)).toEqual({ faixa: "verde", rotulo: "Meta atingida" });
+    expect(faixaAtingimento(93)).toEqual({ faixa: "verde", rotulo: "Perto da meta" });
+    expect(faixaAtingimento(67)).toEqual({ faixa: "ambar", rotulo: "Meio caminho" });
+    expect(faixaAtingimento(17)).toEqual({ faixa: "vermelho", rotulo: "Começo do caminho" });
+    expect(faixaAtingimento(null)).toEqual({ faixa: "neutro", rotulo: "Sem percentual" });
   });
 });
