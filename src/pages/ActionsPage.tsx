@@ -8,17 +8,44 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import {
-  actionQuadrant,
   useActions,
   useCreateAction,
   useToggleAction,
   type ActionItem,
 } from "@/hooks/useActions";
 import { AgendarAcaoAvulsaModal } from "@/components/actions/AgendarAcaoAvulsaModal";
-import { ordenarUrgentes, prazoEmPalavras } from "@/lib/urgentes";
+import {
+  ehPrioridadeMaxima,
+  impactoPorImportancia,
+  ordenarImpactoEsforco,
+  ordenarUrgentes,
+  prazoEmPalavras,
+  quadranteEisenhower,
+  quadranteImpactoEsforco,
+  QUADRANTES_EISENHOWER,
+  QUADRANTES_IMPACTO_ESFORCO,
+  type QuadranteEisenhowerId,
+  type QuadranteImpactoEsforcoId,
+} from "@/lib/urgentes";
 import { toast } from "sonner";
 
 const AREAS = ["Clínica", "Mentoria", "Pessoal"];
+
+const EISENHOWER_STYLE: Record<QuadranteEisenhowerId, { color: string; soft: string }> = {
+  "fazer-agora": { color: "var(--color-red)", soft: "var(--color-red-bg)" },
+  agendar: { color: "var(--brand-navy)", soft: "var(--brand-navy-soft)" },
+  delegar: { color: "var(--color-amber)", soft: "var(--color-amber-bg, var(--brand-accent-soft))" },
+  "eliminar-ou-reavaliar": { color: "var(--muted-foreground)", soft: "var(--muted)" },
+};
+
+const IMPACTO_STYLE: Record<QuadranteImpactoEsforcoId, { color: string; soft: string }> = {
+  "fazer-primeiro": { color: "var(--color-green)", soft: "var(--color-green-bg)" },
+  planejar: { color: "var(--brand-navy)", soft: "var(--brand-navy-soft)" },
+  encaixar: { color: "var(--brand-accent)", soft: "var(--brand-accent-soft)" },
+  reavaliar: { color: "var(--color-red)", soft: "var(--color-red-bg)" },
+};
+
+type VisaoUrgentes = "lista" | "eisenhower" | "impacto-esforco";
 
 const PRAZO_STYLE: Record<string, { color: string; soft: string }> = {
   atrasado: { color: "var(--color-red)", soft: "var(--color-red-bg)" },
@@ -32,6 +59,7 @@ export default function ActionsPage() {
   const { data: actions, isLoading } = useActions();
   const toggle = useToggleAction();
   const [agendar, setAgendar] = useState<ActionItem | null>(null);
+  const [visao, setVisao] = useState<VisaoUrgentes>("lista");
   const ordenados = useMemo(() => ordenarUrgentes(actions ?? []), [actions]);
   const abertos = ordenados.filter((a) => !a.concluida);
   const concluidos = ordenados.filter((a) => a.concluida);
@@ -41,6 +69,8 @@ export default function ActionsPage() {
   const linha = (action: ActionItem) => {
     const prazo = prazoEmPalavras(action.prazo);
     const style = PRAZO_STYLE[prazo.estado];
+    const quadrante = quadranteEisenhower(action);
+    const quadranteStyle = EISENHOWER_STYLE[quadrante.id];
     return (
       <div
         key={action.id}
@@ -69,6 +99,22 @@ export default function ActionsPage() {
             >
               {prazo.texto}
             </span>
+            <span
+              className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+              style={{ color: quadranteStyle.color, background: quadranteStyle.soft }}
+              title={`Matriz de Eisenhower: ${quadrante.detalhe}`}
+            >
+              {quadrante.label}
+            </span>
+            {ehPrioridadeMaxima(action) && (
+              <span
+                className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                style={{ color: "var(--color-green)", background: "var(--color-green-bg)" }}
+                title="Alto impacto e baixo esforço: fazer primeiro"
+              >
+                Prioridade máxima
+              </span>
+            )}
             {action.data_agendada && action.hora_inicio && (
               <span>
                 na semana:{" "}
@@ -109,12 +155,37 @@ export default function ActionsPage() {
 
         <CadastroRapido onCreated={setAgendar} />
 
+        <div className="inline-flex flex-wrap rounded-xl border bg-card p-1" role="tablist" aria-label="Visões de urgentes">
+          {(
+            [
+              ["lista", "Lista"],
+              ["eisenhower", "Eisenhower"],
+              ["impacto-esforco", "Impacto x esforço"],
+            ] as [VisaoUrgentes, string][]
+          ).map(([valor, rotulo]) => (
+            <Button
+              key={valor}
+              type="button"
+              size="sm"
+              role="tab"
+              aria-selected={visao === valor}
+              variant={visao === valor ? "default" : "ghost"}
+              onClick={() => setVisao(valor)}
+            >
+              {rotulo}
+            </Button>
+          ))}
+        </div>
+
+        {visao === "lista" && (
+          <>
+
         <section>
           <div className="mb-3">
             <h2 className="font-display text-xl font-semibold">Para resolver</h2>
             <p className="text-xs text-muted-foreground">
-              Ordenado pelo prazo mais próximo. Antes de assumir, pergunte: dá para delegar? Se der,
-              coloque na semana como cobrança, não como execução sua.
+              Atrasado e de hoje primeiro. Depois, alto impacto e baixo esforço sobe na frente.
+              Antes de assumir, pergunte: dá para delegar?
             </p>
           </div>
           <div className="performance-card overflow-hidden">
@@ -143,44 +214,102 @@ export default function ActionsPage() {
           </details>
         )}
 
-        {abertos.length > 0 && (
-          <details className="performance-card p-4 md:p-6">
-            <summary className="cursor-pointer">
-              <span className="font-display text-lg font-semibold">Matriz impacto × esforço</span>
-              <span className="block text-xs text-muted-foreground">
-                Visão secundária para decidir o que entra primeiro quando a lista crescer.
-              </span>
-            </summary>
-            <div className="relative mt-4 h-[360px] overflow-hidden rounded-2xl border bg-[var(--brand-light)]">
-              <div className="absolute inset-x-1/2 inset-y-0 w-px bg-border" />
-              <div className="absolute inset-y-1/2 inset-x-0 h-px bg-border" />
-              <Quadrant label="FAZER PRIMEIRO" className="left-4 top-4" />
-              <Quadrant label="PLANEJAR" className="right-4 top-4" />
-              <Quadrant label="ENCAIXAR" className="bottom-4 left-4" />
-              <Quadrant label="REAVALIAR" className="bottom-4 right-4" />
-              {abertos.map((action, index) => (
-                <span
-                  key={action.id}
-                  title={`${action.descricao} · ${actionQuadrant(action)}`}
-                  className="absolute flex h-8 w-8 -translate-x-1/2 translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow"
-                  style={{
-                    left: `${6 + action.esforco * 8.8}%`,
-                    bottom: `${5 + action.impacto * 8.8}%`,
-                    background: "var(--brand-primary)",
-                  }}
+          </>
+        )}
+
+        {visao === "eisenhower" && (
+        <section>
+          <div className="mb-3">
+            <h2 className="font-display text-xl font-semibold">Matriz de Eisenhower</h2>
+            <p className="text-xs text-muted-foreground">
+              Regra simples: importante é o que você marca como importante no cadastro. Urgente é
+              prazo atrasado, hoje ou amanhã. Sem prazo não é urgente até você dar um prazo.
+            </p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {QUADRANTES_EISENHOWER.map((quadrante) => {
+              const itens = abertos.filter(
+                (action) => quadranteEisenhower(action).id === quadrante.id,
+              );
+              const style = EISENHOWER_STYLE[quadrante.id];
+              return (
+                <div key={quadrante.id} className="performance-card overflow-hidden">
+                  <div className="p-4" style={{ background: style.soft }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-lg font-semibold" style={{ color: style.color }}>
+                        {quadrante.label}
+                      </h3>
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                        style={{ color: style.color, background: "var(--card)" }}
+                      >
+                        {itens.length}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs font-medium">{quadrante.detalhe}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{quadrante.orientacao}</p>
+                  </div>
+                  {itens.length === 0 ? (
+                    <p className="p-4 text-xs text-muted-foreground">Nada aqui agora.</p>
+                  ) : (
+                    <div className="divide-y">{itens.map(linha)}</div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        )}
+
+        {visao === "impacto-esforco" && (
+        <section>
+          <div className="mb-3">
+            <h2 className="font-display text-xl font-semibold">Matriz impacto x esforço</h2>
+            <p className="text-xs text-muted-foreground">
+              Sempre priorize alto impacto e baixo esforço. Esse quadrante vem primeiro, ordenado
+              por maior impacto e menor esforço.
+            </p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {QUADRANTES_IMPACTO_ESFORCO.map((quadrante) => {
+              const itens = ordenarImpactoEsforco(
+                abertos.filter((action) => quadranteImpactoEsforco(action).id === quadrante.id),
+              );
+              const style = IMPACTO_STYLE[quadrante.id];
+              const destaque = quadrante.id === "fazer-primeiro";
+              return (
+                <div
+                  key={quadrante.id}
+                  className="performance-card overflow-hidden"
+                  style={destaque ? { outline: `2px solid ${style.color}`, outlineOffset: "-2px" } : undefined}
                 >
-                  {index + 1}
-                </span>
-              ))}
-            </div>
-            <ol className="mt-3 space-y-1 text-xs text-muted-foreground">
-              {abertos.map((action, index) => (
-                <li key={action.id}>
-                  {index + 1}. {action.descricao} · {actionQuadrant(action)}
-                </li>
-              ))}
-            </ol>
-          </details>
+                  <div className="p-4" style={{ background: style.soft }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-lg font-semibold" style={{ color: style.color }}>
+                        {quadrante.label}
+                        {destaque && " · prioridade máxima"}
+                      </h3>
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                        style={{ color: style.color, background: "var(--card)" }}
+                      >
+                        {itens.length}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs font-medium">{quadrante.detalhe}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{quadrante.orientacao}</p>
+                  </div>
+                  {itens.length === 0 ? (
+                    <p className="p-4 text-xs text-muted-foreground">Nada aqui agora.</p>
+                  ) : (
+                    <div className="divide-y">{itens.map(linha)}</div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
         )}
 
         <AgendarAcaoAvulsaModal
@@ -193,13 +322,6 @@ export default function ActionsPage() {
   );
 }
 
-function Quadrant({ label, className }: { label: string; className: string }) {
-  return (
-    <span className={`absolute text-[10px] font-bold tracking-[0.14em] text-muted-foreground ${className}`}>
-      {label}
-    </span>
-  );
-}
 
 function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void }) {
   const create = useCreateAction();
@@ -208,6 +330,11 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
   const [prazo, setPrazo] = useState("");
   const [impacto, setImpacto] = useState(8);
   const [esforco, setEsforco] = useState(3);
+  const importante = impacto >= 6;
+  const setImportante = (valor: boolean) => setImpacto(impactoPorImportancia(valor));
+  const quadrantePrevisto = quadranteEisenhower({ prazo: prazo || null, impacto });
+  const quadranteStyle = EISENHOWER_STYLE[quadrantePrevisto.id];
+  const prioridadeMaxima = ehPrioridadeMaxima({ impacto, esforco });
 
   const submit = async (agendarDepois: boolean) => {
     if (!descricao.trim()) return;
@@ -237,7 +364,7 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
         <h2 className="font-display text-lg font-semibold">Anotar um urgente</h2>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Só descrição e prazo. O resto é opcional. Primeiro passo de 2 minutos: escrever aqui já tira da cabeça.
+        Descrição, prazo e uma pergunta: é importante? Primeiro passo de 2 minutos: escrever aqui já tira da cabeça.
       </p>
       <div className="mt-4 grid gap-3 md:grid-cols-[1fr_160px_160px]">
         <div>
@@ -277,21 +404,62 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
           />
         </div>
       </div>
-      <details className="mt-3">
-        <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
-          Impacto e esforço, só se quiser priorizar na matriz
-        </summary>
-        <div className="mt-3 grid gap-4 md:grid-cols-2">
-          <div>
-            <Label>Impacto: {impacto}</Label>
-            <Slider className="mt-2" value={[impacto]} min={0} max={10} step={1} onValueChange={(v) => setImpacto(v[0])} />
-          </div>
-          <div>
-            <Label>Esforço: {esforco}</Label>
-            <Slider className="mt-2" value={[esforco]} min={0} max={10} step={1} onValueChange={(v) => setEsforco(v[0])} />
-          </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <span className="text-sm font-medium">É importante?</span>
+        <div className="inline-flex rounded-xl border bg-card p-1" role="group" aria-label="É importante?">
+          <Button
+            type="button"
+            size="sm"
+            variant={importante ? "default" : "ghost"}
+            aria-pressed={importante}
+            onClick={() => setImportante(true)}
+          >
+            Sim
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={!importante ? "default" : "ghost"}
+            aria-pressed={!importante}
+            onClick={() => setImportante(false)}
+          >
+            Não
+          </Button>
         </div>
-      </details>
+        <span
+          className="rounded-full px-3 py-1 text-xs font-semibold"
+          style={{ color: quadranteStyle.color, background: quadranteStyle.soft }}
+          aria-live="polite"
+        >
+          Cai em: {quadrantePrevisto.label} · {quadrantePrevisto.detalhe}
+        </span>
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div>
+          <Label>Impacto: {impacto}</Label>
+          <Slider className="mt-2" value={[impacto]} min={0} max={10} step={1} onValueChange={(v) => setImpacto(v[0])} />
+          <p className="mt-1 text-xs text-muted-foreground">Impacto 6 ou mais conta como importante na Eisenhower.</p>
+        </div>
+        <div>
+          <Label>Esforço: {esforco}</Label>
+          <Slider className="mt-2" value={[esforco]} min={0} max={10} step={1} onValueChange={(v) => setEsforco(v[0])} />
+          <p className="mt-1 text-xs text-muted-foreground">Alto impacto e baixo esforço é prioridade máxima.</p>
+        </div>
+      </div>
+      {prioridadeMaxima && (
+        <p className="mt-3">
+          <span
+            className="rounded-full px-3 py-1 text-xs font-semibold"
+            style={{ color: "var(--color-green)", background: "var(--color-green-bg)" }}
+          >
+            Prioridade máxima: alto impacto e baixo esforço
+          </span>
+        </p>
+      )}
+      <p className="mt-2 text-xs text-muted-foreground">
+        O prazo define a urgência: atrasado, hoje ou amanhã é urgente. Sem prazo, não é urgente
+        até você dar um prazo.
+      </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button className="brand-button" disabled={!descricao.trim() || create.isPending} onClick={() => submit(false)}>
           <Plus className="mr-2 h-4 w-4" />
