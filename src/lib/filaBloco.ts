@@ -1,13 +1,21 @@
 import { horarioEmMinutos } from "@/lib/agenda";
 
-export type ItemFila = {
-  inicio: string;
-  fim: string;
-  tipo: "plano" | "avulsa" | "compromisso" | "google";
+/**
+ * O minimo que `ordenarFila` precisa. Ela ordena por ordem, impacto, esforco
+ * e titulo, e nao olha `tipo` nem horario: quem so quer ordenar nao deveria
+ * ser obrigada a ter `tipo`, senao a chamadora inventa um `tipo` falso.
+ */
+export type ItemOrdenavel = {
   ordem?: number | null;
   impacto?: number | null;
   esforco?: number | null;
   titulo?: string;
+};
+
+export type ItemFila = ItemOrdenavel & {
+  inicio: string;
+  fim: string;
+  tipo: "plano" | "avulsa" | "compromisso" | "google";
 };
 
 export type GrupoFila<T extends ItemFila> = {
@@ -26,7 +34,7 @@ const comoHora = (minutos: number) =>
  * depois impacto maior e esforco menor. Campo ausente nao vira numero
  * inventado: vai para o fim daquele criterio.
  */
-export function ordenarFila<T extends ItemFila>(itens: T[]): T[] {
+export function ordenarFila<T extends ItemOrdenavel>(itens: T[]): T[] {
   const compara = (x: number, y: number) => (x === y ? 0 : x < y ? -1 : 1);
   return [...itens].sort((a, b) => {
     const ordem = compara(a.ordem ?? Number.POSITIVE_INFINITY, b.ordem ?? Number.POSITIVE_INFINITY);
