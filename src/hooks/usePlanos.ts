@@ -781,6 +781,42 @@ export function useRegistrarExecucao() {
   });
 }
 
+/**
+ * Desfaz a conclusão de UM bloco: apaga a execução ligada àquele agendamento.
+ *
+ * A meta de hábito é recalculada no fim, senão o cumprimento desmarcado
+ * continuaria contando no resultado.
+ */
+export function useDesfazerExecucao() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      tarefaId,
+      agendamentoId,
+    }: {
+      tarefaId: string;
+      agendamentoId: string;
+    }) => {
+      const { data: apagadas, error } = await supabase
+        .from("tarefa_execucoes")
+        .delete()
+        .eq("agendamento_id", agendamentoId)
+        .select("id");
+      if (error) throw error;
+      // Sem permissão o banco não devolve erro, só não apaga nada.
+      if (!apagadas?.length) throw new Error("Não foi possível desmarcar este bloco.");
+      const { data: tarefa } = await supabase
+        .from("plano_tarefas").select("plano_id").eq("id", tarefaId).maybeSingle();
+      if (tarefa?.plano_id) await sincronizarEtapasDaMeta(await metaIdDoPlano(tarefa.plano_id));
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: EXEC_KEY });
+      qc.invalidateQueries({ queryKey: PLANOS_KEY });
+      qc.invalidateQueries({ queryKey: ["metas"] });
+    },
+  });
+}
+
 export function useDeletePlano() {
   const qc = useQueryClient();
   return useMutation({

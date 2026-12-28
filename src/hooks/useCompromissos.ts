@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { agendarSyncGoogle } from "@/lib/googleSync";
 import { planejarEdicaoDeSerie } from "@/lib/edicaoDeSerie";
@@ -395,6 +396,8 @@ export function useConcluirOcorrencia() {
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    // Sem aviso, a falha parecia "o botao nao faz nada" e passou despercebida.
+    onError: () => toast.error("Não foi possível salvar a conclusão do compromisso."),
   });
 }
 

@@ -503,7 +503,7 @@ export default function WeeklyPlanningPage() {
         horarioEmMinutos(hhmm(commitment.hora_fim)) -
         horarioEmMinutos(hhmm(commitment.hora_inicio)),
       concluido: commitment.concluido,
-      podeConcluir: commitment.recorrencia === "nenhuma",
+      podeConcluir: true,
     })),
     // Privacidade: do Google só importamos o intervalo ocupado, sem títulos.
     ...googleBusy.map((block) => ({

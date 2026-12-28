@@ -93,3 +93,16 @@ describe("chaveDaOcorrencia", () => {
     });
   });
 });
+
+describe("linha que so guarda a conclusao", () => {
+  it("sem data nem horas, mantem o dia e o horario da serie", () => {
+    // Concluir grava so `concluido`; data e horas ficam nulas no banco.
+    const [feita] = expandirNaJanela(
+      [serie({ recorrencia: "semanal", data: "2026-12-28", hora_inicio: "20:30", hora_fim: "22:00", recorrencia_fim: null })],
+      "2026-12-28",
+      "2026-12-28",
+      [{ compromisso_id: serie({}).id, data_original: "2026-12-28", data: null, hora_inicio: null, hora_fim: null, cancelado: false, concluido: true }],
+    );
+    expect(feita).toMatchObject({ data: "2026-12-28", hora_inicio: "20:30", hora_fim: "22:00", concluido: true });
+  });
+});
