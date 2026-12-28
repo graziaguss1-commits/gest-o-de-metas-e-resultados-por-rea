@@ -321,6 +321,38 @@ export default function HojePage() {
     );
   };
 
+  /** Tarefas do dia que podem virar prioridade, uma opção por referência. */
+  const opcoesPrioridade = useMemo(() => {
+    const vistas = new Map<string, BlocoAgendaDia>();
+    blocosHoje.forEach((bloco) => {
+      const ref = referenciaBloco(bloco);
+      if (ref && !vistas.has(ref)) vistas.set(ref, bloco);
+    });
+    return [...vistas.entries()]
+      .map(([referencia, bloco]) => ({ referencia, bloco }))
+      .sort((a, b) => a.bloco.inicio.localeCompare(b.bloco.inicio));
+  }, [blocosHoje]);
+
+  const escolherPrioridadeNoSeletor = (referencia: string) => {
+    definirPrioridade.mutate(
+      { data: hojeISO, referencia: referencia || null },
+      {
+        onSuccess: () =>
+          toast.success(
+            referencia
+              ? "Prioridade do dia definida"
+              : "Prioridade do dia removida",
+          ),
+        onError: (e) =>
+          toast.error(
+            e instanceof Error
+              ? e.message
+              : "Não foi possível salvar a prioridade.",
+          ),
+      },
+    );
+  };
+
   const taskById = useMemo(() => {
     const mapa = new Map<string, (typeof planos)[number]["tarefas"][number]>();
     planos.forEach((p) => p.tarefas.forEach((t) => mapa.set(t.id, t)));
@@ -731,7 +763,12 @@ export default function HojePage() {
           {bloco.inicio} às {bloco.fim} · {formatarDuracao(duracaoMin(bloco))}
         </span>
         {bloco.area && <span style={{ color: cor }}>{bloco.area}</span>}
-        {ehTop && <span className="font-semibold text-[#76574A]">prioridade do dia</span>}
+        {ehTop && (
+          <span className="inline-flex items-center gap-1 font-semibold text-[#76574A]">
+            <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+            prioridade do dia
+          </span>
+        )}
         {bloco.tipo === "google" && <span>Google Agenda</span>}
       </span>
     );
@@ -741,9 +778,11 @@ export default function HojePage() {
     const Icone = iconeDoBloco(bloco);
     const cor = corAreaHoje(bloco.area);
     const aberto = blocoAberto === bloco.id;
+    const ref = referenciaBloco(bloco);
+    const ehTop = Boolean(ref) && ref === prioridadeHoje;
     return (
       <article
-        className={`hoje-card overflow-hidden ${emAndamento ? "hoje-card-agora" : ""} ${bloco.concluido ? "bg-white/55" : "bg-white"}`}
+        className={`hoje-card overflow-hidden ${emAndamento || ehTop ? "hoje-card-agora" : ""} ${bloco.concluido ? "bg-white/55" : "bg-white"}`}
       >
         <div className="flex items-center gap-3 px-3 py-3.5 sm:gap-4 sm:px-[18px]">
           <span
@@ -824,7 +863,7 @@ export default function HojePage() {
             const ref = referenciaBloco(bloco);
             const ehTop = Boolean(ref) && ref === prioridadeHoje;
             return (
-              <li key={bloco.id}>
+              <li key={bloco.id} className={ehTop ? "bg-[#F7ECE5]" : undefined}>
                 <div className="flex items-center gap-2 py-1.5 pl-4 pr-3 sm:gap-3.5 sm:pl-[42px] sm:pr-4">
                   <span className="hoje-mono shrink-0 text-[11px] text-[#76574A]">
                     {String(indice + 1).padStart(2, "0")}
@@ -839,9 +878,17 @@ export default function HojePage() {
                       {bloco.titulo}
                     </span>
                     {(ehTop || bloco.area) && (
-                      <span className="mt-0.5 block text-[10px] text-[#66666D]">
-                        {bloco.area}
-                        {ehTop ? " · prioridade do dia" : ""}
+                      <span className="mt-0.5 flex items-center gap-1 text-[10px] text-[#66666D]">
+                        {ehTop && (
+                          <Star
+                            className="h-3 w-3 fill-current text-[#76574A]"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>
+                          {bloco.area}
+                          {ehTop ? " · prioridade do dia" : ""}
+                        </span>
                       </span>
                     )}
                   </button>
@@ -923,7 +970,57 @@ export default function HojePage() {
           </div>
         </header>
 
-        <div className="mt-7">
+        <section
+          aria-label="Prioridade do dia"
+          className="hoje-panel mt-7 p-5"
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <span
+              aria-hidden="true"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[rgba(122,92,77,0.13)] text-[#76574A]"
+            >
+              <Star
+                className={`h-[22px] w-[22px] ${prioridadeHoje ? "fill-current" : ""}`}
+                strokeWidth={1.7}
+              />
+            </span>
+            <div className="min-w-[200px] flex-1">
+              <h2 className="text-[15px] font-bold">Prioridade do dia</h2>
+              <p className="mt-0.5 text-[12px] text-[#66666D]">
+                Uma escolha só, feita na manhã do dia. Pode deixar em branco.
+              </p>
+            </div>
+            <label className="min-w-[240px] flex-1 sm:max-w-sm">
+              <span className="sr-only">Escolher a prioridade do dia</span>
+              <select
+                value={prioridadeHoje ?? ""}
+                disabled={
+                  isLoading ||
+                  definirPrioridade.isPending ||
+                  opcoesPrioridade.length === 0
+                }
+                onChange={(event) =>
+                  escolherPrioridadeNoSeletor(event.target.value)
+                }
+                className="min-h-11 w-full rounded-[12px] border border-[rgba(20,20,24,0.16)] bg-white px-3 text-[14px] text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#7A5C4D] disabled:opacity-60"
+              >
+                <option value="">Sem prioridade definida</option>
+                {opcoesPrioridade.map(({ referencia, bloco }) => (
+                  <option key={referencia} value={referencia}>
+                    {bloco.inicio} · {bloco.titulo}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {!isLoading && opcoesPrioridade.length === 0 && (
+            <p className="mt-3 text-[12px] text-[#66666D]">
+              Sem blocos hoje para escolher.
+            </p>
+          )}
+        </section>
+
+        <div className="mt-5">
           {isLoading ? (
             <Skeleton className="h-44 w-full rounded-[20px]" />
           ) : prioridade ? (
@@ -945,7 +1042,7 @@ export default function HojePage() {
               {!blocosHoje.length && (
                 <>
                   <p className="mx-auto mt-1 max-w-sm text-[11px] text-[#66666D]">
-                    Uma prioridade por dia, dentro de até 70% do dia planejado. Escolha a de hoje no planejamento da semana.
+                    Uma prioridade por dia, dentro de até 70% do dia planejado. Escolha a de hoje no seletor acima.
                   </p>
                   <Button asChild size="sm" variant="outline" className="mt-3 min-h-11 rounded-[12px] border-[rgba(122,92,77,0.4)] text-[#76574A] hover:bg-[#F7ECE5] hover:text-[#76574A]">
                     <Link to="/planejamento-semanal"><CalendarCheck className="mr-1.5 h-4 w-4" />Planejar a semana</Link>

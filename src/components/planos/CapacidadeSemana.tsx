@@ -93,52 +93,72 @@ export function CapacidadeSemana({ inicioSemana }: { inicioSemana?: string }) {
     .filter((c) => c.sobrecarga);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-baseline gap-2">
-        <span className="font-display text-2xl font-semibold">
-          {formatTotalHoras(semana)}
-        </span>
-        <span className="text-sm text-muted-foreground">
-          planejadas nesta semana
-        </span>
-        <span className="text-xs text-muted-foreground">
-          · planejável {formatTotalHoras(capacidade)} de{" "}
-          {formatTotalHoras(capacidadeConfigurada)} (30% de folga)
-        </span>
-      </div>
+    <div>
+      <p className="mb-3 text-[14px] leading-relaxed text-[#4A4A50]">
+        Em cada dia cabem{" "}
+        <strong className="text-[#1C1C1E]">
+          {formatTotalHoras(capacidade)}
+        </strong>{" "}
+        planejadas (70% de {formatTotalHoras(capacidadeConfigurada)}). O traço
+        marca esse limite. Passou do traço, mova alguma coisa. Na semana são{" "}
+        {formatTotalHoras(semana)} planejadas.
+      </p>
 
-      <div className="grid gap-2 sm:grid-cols-7">
+      <div>
         {dias.map((d) => {
           const cap = capacidadeCompleta(iso(d));
           const pct = Math.min(
             100,
-            Math.round((cap.planejado / Math.max(1, capacidade)) * 100),
+            Math.round(
+              (cap.planejado / Math.max(1, capacidadeConfigurada)) * 100,
+            ),
           );
+          const passou = cap.planejado - capacidade;
+          const diaLabel = d
+            .toLocaleDateString("pt-BR", { weekday: "long" })
+            .replace("-feira", "");
           return (
-            <div key={iso(d)} className="rounded-xl border p-2.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                {d
-                  .toLocaleDateString("pt-BR", { weekday: "short" })
-                  .replace(".", "")}
+            <div
+              key={iso(d)}
+              className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-[rgba(20,20,24,0.09)] py-3.5"
+            >
+              <div className="w-[110px] shrink-0 text-[14px] font-bold capitalize">
+                {diaLabel} {d.getDate()}
               </div>
-              <div className="mt-0.5 text-sm font-semibold tabular-nums">
-                {formatTotalHoras(cap.planejado)}
-              </div>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div
+                className="relative h-2.5 min-w-[180px] flex-1 rounded-[10px] bg-[rgba(20,20,24,0.08)]"
+                role="progressbar"
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={`Tempo planejado em ${diaLabel}`}
+              >
                 <div
-                  className="h-full rounded-full"
+                  className="h-2.5 rounded-[10px]"
                   style={{
                     width: `${pct}%`,
-                    backgroundColor: cap.sobrecarga
-                      ? "var(--color-red)"
-                      : "var(--brand-primary)",
+                    background: cap.sobrecarga
+                      ? "#6D5043"
+                      : "linear-gradient(135deg,#8B6B5B,#6D5043)",
                   }}
                 />
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 h-[18px] w-0.5 bg-[#1C1C1E]"
+                  style={{ left: "70%" }}
+                />
               </div>
-              <div className="mt-1 text-[10px] text-muted-foreground">
+              <div className="semana-mono w-14 shrink-0 text-right text-[13px]">
+                {formatTotalHoras(cap.planejado)}
+              </div>
+              <div
+                className={`w-[120px] shrink-0 text-right text-[13px] font-bold ${
+                  cap.sobrecarga ? "text-[#76574A]" : "text-[#66666D]"
+                }`}
+              >
                 {cap.sobrecarga
-                  ? "Sobrecarga"
-                  : `${formatTotalHoras(cap.disponivel)} livres`}
+                  ? `Passou ${formatTotalHoras(passou)}`
+                  : `Sobram ${formatTotalHoras(cap.disponivel)}`}
               </div>
             </div>
           );
@@ -146,13 +166,14 @@ export function CapacidadeSemana({ inicioSemana }: { inicioSemana?: string }) {
       </div>
 
       {sobrecarregados.length > 0 && (
-        <div className="flex items-start gap-2 rounded-xl border border-[var(--color-red)]/40 p-3 text-xs text-[var(--color-red)]">
+        <div className="mt-4 flex items-start gap-2 rounded-[16px] bg-[#F7ECE5] px-5 py-[18px] text-[14px] leading-relaxed text-[#76574A]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
+            <strong>Olhe o dia que passou primeiro:</strong>{" "}
             {sobrecarregados.length === 1
               ? "1 dia está"
               : `${sobrecarregados.length} dias estão`}{" "}
-            acima da capacidade. Reagende ou reduza ações para o tempo caber na
+            acima dos 70%. Reagende ou reduza ações para o tempo caber na
             agenda.
           </span>
         </div>
