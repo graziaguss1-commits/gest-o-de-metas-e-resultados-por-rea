@@ -1,6 +1,8 @@
 import {
   desvioPercentual,
+  progressoEsperado,
   progressoReal,
+  ritmoEmPalavras,
   type MetaWithResponsavel,
 } from "@/lib/metas";
 
@@ -29,7 +31,7 @@ const CABECALHO = [
   "Valor alvo",
   "Unidade",
   "Progresso (%)",
-  "Ritmo (pontos vs. esperado)",
+  "Ritmo",
   "Status",
   "Periodicidade",
   "Data início",
@@ -48,7 +50,10 @@ export function montarCSV(metas: MetaWithResponsavel[]): string {
       m.valor_alvo,
       m.unidade,
       Math.round(progressoReal(m.valor_atual, m.valor_alvo, m.is_inverse) * 100),
-      desvioPercentual(m),
+      ritmoEmPalavras(desvioPercentual(m), {
+        progresso: progressoReal(m.valor_atual, m.valor_alvo, m.is_inverse),
+        esperado: progressoEsperado(m.data_inicio, m.data_fim),
+      }),
       m.status,
       m.periodicidade,
       m.data_inicio,

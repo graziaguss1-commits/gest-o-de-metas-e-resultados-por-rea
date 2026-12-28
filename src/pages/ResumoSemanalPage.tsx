@@ -313,16 +313,14 @@ export default function ResumoSemanalPage() {
                   ) : (
                     <Minus className="h-5 w-5 text-muted-foreground" />
                   )}
-                  <span className="font-display text-3xl font-semibold tabular-nums">
-                    {variacao === 0
-                      ? "igual"
-                      : `${Math.abs(variacao)} ${Math.abs(variacao) === 1 ? "ponto" : "pontos"}`}
+                  <span className="font-display text-3xl font-semibold">
+                    {variacao === 0 ? "igual" : variacao > 0 ? "subiu" : "caiu"}
                   </span>
                 </>
               )}
             </div>
-            {/* A frase inteira em vez de "pp": a sigla não dizia nada e o
-                número sozinho não revela se subiu ou caiu. */}
+            {/* Direção em palavra e percentuais das duas semanas abaixo,
+                sem ponto percentual para decifrar. */}
             <div className="text-[11px] text-muted-foreground">
               {variacao == null
                 ? "Sem base de comparação na semana anterior."

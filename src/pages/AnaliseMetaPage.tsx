@@ -44,6 +44,7 @@ import {
   getMetricType,
   progressoEsperado,
   progressoReal,
+  ritmoEmPalavras,
   type Status,
 } from "@/lib/metas";
 import { useAuth } from "@/hooks/useAuth";
@@ -216,7 +217,7 @@ export default function AnaliseMetaPage() {
             <div className="text-xs text-muted-foreground">
               de {valorFmt(meta.valor_alvo)} ·{" "}
               <span style={{ color: desvio < -20 ? "var(--color-red)" : desvio < -5 ? "var(--color-amber)" : "var(--color-green)" }}>
-                {desvio}pp
+                {ritmoEmPalavras(desvio, { progresso: real, esperado })}
               </span>
             </div>
           </div>
@@ -249,7 +250,7 @@ export default function AnaliseMetaPage() {
                     <TableRow>
                       <TableHead className="w-[110px]">Data</TableHead>
                       <TableHead>Valor</TableHead>
-                      <TableHead className="w-[100px]">Desvio</TableHead>
+                      <TableHead className="w-[140px]">Ritmo</TableHead>
                       <TableHead>Observação</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -281,8 +282,7 @@ export default function AnaliseMetaPage() {
                               className="text-xs font-medium"
                               style={{ color: dPos < 0 ? "var(--color-red)" : "var(--color-green)" }}
                             >
-                              {dPos > 0 ? "+" : ""}
-                              {dPos}pp
+                              {ritmoEmPalavras(dPos)}
                             </span>
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">
@@ -560,9 +560,9 @@ export default function AnaliseMetaPage() {
                       <span className="font-semibold">{Math.round(esperado * 100)}%</span>
                     </div>
                     <div>
-                      Desvio:{" "}
+                      Ritmo:{" "}
                       <span className="font-semibold" style={{ color: desvio < 0 ? "var(--color-red)" : "var(--color-green)" }}>
-                        {desvio}pp
+                        {ritmoEmPalavras(desvio, { progresso: real, esperado })}
                       </span>
                     </div>
                   </div>
