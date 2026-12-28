@@ -34,14 +34,14 @@ const AREAS = ["Clínica", "Mentoria", "Pessoal"];
 const EISENHOWER_STYLE: Record<QuadranteEisenhowerId, { color: string; soft: string }> = {
   "fazer-agora": { color: "var(--color-red)", soft: "var(--color-red-bg)" },
   agendar: { color: "#7A5C4D", soft: "#F7ECE5" },
-  delegar: { color: "var(--color-amber)", soft: "var(--color-amber-bg, var(--brand-accent-soft))" },
+  delegar: { color: "#76574A", soft: "#F3E9E1" },
   "eliminar-ou-reavaliar": { color: "var(--muted-foreground)", soft: "var(--muted)" },
 };
 
 const IMPACTO_STYLE: Record<QuadranteImpactoEsforcoId, { color: string; soft: string }> = {
   "fazer-primeiro": { color: "var(--color-green)", soft: "var(--color-green-bg)" },
   planejar: { color: "#7A5C4D", soft: "#F7ECE5" },
-  encaixar: { color: "#C2410C", soft: "#FFF0E8" },
+  encaixar: { color: "#76574A", soft: "#F3E9E1" },
   reavaliar: { color: "var(--color-red)", soft: "var(--color-red-bg)" },
 };
 
@@ -49,15 +49,15 @@ type VisaoUrgentes = "lista" | "eisenhower" | "impacto-esforco";
 
 const PRAZO_STYLE: Record<string, { color: string; soft: string }> = {
   atrasado: { color: "var(--color-red)", soft: "var(--color-red-bg)" },
-  hoje: { color: "var(--color-amber)", soft: "var(--color-amber-bg, var(--brand-accent-soft))" },
-  amanha: { color: "#C2410C", soft: "#FFF0E8" },
+  hoje: { color: "#7A5C4D", soft: "#F7ECE5" },
+  amanha: { color: "#76574A", soft: "#F3E9E1" },
   futuro: { color: "#66666D", soft: "#F1F1F3" },
   "sem-prazo": { color: "var(--muted-foreground)", soft: "var(--muted)" },
 };
 
 const AREA_STYLE: Record<string, { color: string; soft: string; icon: typeof Stethoscope }> = {
   "Clínica": { color: "#2F7D5B", soft: "rgba(47,125,91,.12)", icon: Stethoscope },
-  Mentoria: { color: "#C2410C", soft: "rgba(242,107,58,.13)", icon: GraduationCap },
+  Mentoria: { color: "#76574A", soft: "rgba(122,92,77,.13)", icon: GraduationCap },
   Pessoal: { color: "#7A5C4D", soft: "rgba(122,92,77,.13)", icon: UserRound },
 };
 
@@ -87,7 +87,7 @@ export default function ActionsPage() {
         <Checkbox
           checked={action.concluida}
           onCheckedChange={(v) => toggle.mutate({ id: action.id, concluida: v === true })}
-          className="urgentes-check h-11 w-11 shrink-0 rounded-full border-0 bg-transparent data-[state=checked]:bg-transparent data-[state=checked]:text-[#1C0F07]"
+          className="urgentes-check h-11 w-11 shrink-0 rounded-full border-0 bg-transparent data-[state=checked]:bg-transparent data-[state=checked]:text-white"
           aria-label={`Concluir ${action.descricao}`}
         />
         <span
@@ -119,7 +119,7 @@ export default function ActionsPage() {
             {ehPrioridadeMaxima(action) && (
               <span
                 className="urgentes-tag"
-                style={{ color: "#C2410C", background: "#FFE9DE" }}
+                style={{ color: "#76574A", background: "#F3E9E1" }}
                 title="Alto impacto e baixo esforço: fazer primeiro"
               >
                 Prioridade máxima
@@ -137,7 +137,7 @@ export default function ActionsPage() {
         {!action.concluida && (
           <Button
             variant="outline"
-            className="ml-auto min-h-11 shrink-0 rounded-[12px] border-[rgba(20,20,24,0.14)] bg-white px-3 text-xs font-bold text-[#C2410C] hover:bg-[#FFF3EC] hover:text-[#C2410C] sm:px-4"
+            className="ml-auto min-h-11 shrink-0 rounded-[12px] border-[rgba(20,20,24,0.14)] bg-white px-3 text-xs font-bold text-[#76574A] hover:bg-[#F7ECE5] hover:text-[#76574A] sm:px-4"
             onClick={() => setAgendar(action)}
           >
             <CalendarClock className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
@@ -152,7 +152,7 @@ export default function ActionsPage() {
     <AppShell>
       <div className="performance-page urgentes-premium space-y-6 pb-4">
         <header>
-          <div className="urgentes-eyebrow mb-2 text-[11px] font-semibold text-[#C2410C]">FORA DA META, MAS URGENTE</div>
+          <div className="urgentes-eyebrow mb-2 text-[11px] font-semibold text-[#76574A]">FORA DA META, MAS URGENTE</div>
           <h1 className="text-4xl font-light text-[#1C1C1E] md:text-5xl">Urgentes fora da meta</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#66666D]">
             O que não está em nenhuma meta, mas precisa resolver. Anote aqui para tirar da cabeça,
@@ -162,7 +162,7 @@ export default function ActionsPage() {
             <p className="mt-2 text-sm font-semibold">
               {atrasados > 0 && <span style={{ color: "var(--color-red)" }}>{atrasados} atrasado{atrasados > 1 ? "s" : ""}</span>}
               {atrasados > 0 && paraHoje > 0 && " · "}
-              {paraHoje > 0 && <span className="text-[#C2410C]">{paraHoje} para hoje</span>}
+              {paraHoje > 0 && <span className="text-[#76574A]">{paraHoje} para hoje</span>}
             </p>
           )}
         </header>
@@ -297,7 +297,7 @@ export default function ActionsPage() {
                 <div
                   key={quadrante.id}
                   className="urgentes-card overflow-hidden"
-                  style={destaque ? { outline: "1.5px solid rgba(242,107,58,.60)", outlineOffset: "-1.5px" } : undefined}
+                  style={destaque ? { outline: "1.5px solid rgba(122,92,77,.60)", outlineOffset: "-1.5px" } : undefined}
                 >
                   <div className="p-5" style={{ background: style.soft }}>
                     <div className="flex items-center justify-between gap-2">
@@ -375,7 +375,7 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
   return (
     <section className="urgentes-card p-5 md:p-7">
       <div className="flex items-center gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[rgba(242,107,58,0.13)] text-[#C2410C]" aria-hidden="true">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[rgba(122,92,77,0.13)] text-[#76574A]" aria-hidden="true">
           <Siren className="h-5 w-5" strokeWidth={1.5} />
         </span>
         <h2 className="text-2xl font-light text-[#1C1C1E]">Anotar um urgente</h2>
@@ -455,12 +455,12 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
       </div>
       <div className="mt-5 grid gap-5 md:grid-cols-2">
         <div>
-          <Label className="flex items-baseline justify-between gap-3"><span className="urgentes-label text-[11px] font-semibold text-[#66666D]">Impacto:</span><span className="urgentes-number text-2xl font-bold text-[#C2410C]">{impacto}</span></Label>
+          <Label className="flex items-baseline justify-between gap-3"><span className="urgentes-label text-[11px] font-semibold text-[#66666D]">Impacto:</span><span className="urgentes-number text-2xl font-bold text-[#7A5C4D]">{impacto}</span></Label>
           <Slider className="urgentes-slider mt-1 h-11 cursor-pointer" value={[impacto]} min={0} max={10} step={1} onValueChange={(v) => setImpacto(v[0])} />
           <p className="text-xs leading-relaxed text-[#66666D]">Impacto 6 ou mais conta como importante na Eisenhower.</p>
         </div>
         <div>
-          <Label className="flex items-baseline justify-between gap-3"><span className="urgentes-label text-[11px] font-semibold text-[#66666D]">Esforço:</span><span className="urgentes-number text-2xl font-bold text-[#C2410C]">{esforco}</span></Label>
+          <Label className="flex items-baseline justify-between gap-3"><span className="urgentes-label text-[11px] font-semibold text-[#66666D]">Esforço:</span><span className="urgentes-number text-2xl font-bold text-[#7A5C4D]">{esforco}</span></Label>
           <Slider className="urgentes-slider mt-1 h-11 cursor-pointer" value={[esforco]} min={0} max={10} step={1} onValueChange={(v) => setEsforco(v[0])} />
           <p className="text-xs leading-relaxed text-[#66666D]">Alto impacto e baixo esforço é prioridade máxima.</p>
         </div>
@@ -469,7 +469,7 @@ function CadastroRapido({ onCreated }: { onCreated: (action: ActionItem) => void
         <p className="mt-3">
           <span
             className="rounded-full px-3 py-2 text-xs font-bold"
-            style={{ color: "#C2410C", background: "#FFE9DE" }}
+            style={{ color: "#76574A", background: "#F3E9E1" }}
           >
             Prioridade máxima: alto impacto e baixo esforço
           </span>

@@ -35,12 +35,12 @@
     --progress-active: 14 33% 27%;
     --sidebar-background: 22 24% 39%;
     --sidebar-foreground: 24 53% 93%;
-    --sidebar-primary: 28 57% 46%;
+    --sidebar-primary: 22 24% 39%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 22 24% 45%;
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-border: 22 24% 45%;
-    --sidebar-ring: 28 57% 46%;
+    --sidebar-ring: 22 24% 39%;
     --brand-primary: #5C3D2E;
     --brand-primary-soft: #F1E8E3;
     --brand-accent: #B87333;
@@ -94,28 +94,28 @@
 
   /* Visual premium da aba Urgentes. Escopo fechado nesta pagina ate a
      aprovacao dela; as demais abas mantem o padrao atual. */
-  .urgentes-premium { position: relative; isolation: isolate; overflow-x: clip; font-family: 'Manrope', system-ui, sans-serif; color: #1C1C1E; }
-  .urgentes-premium::before { content: ''; position: absolute; top: -32px; right: 0; width: min(520px, 90vw); height: 340px; z-index: -1; pointer-events: none; background: radial-gradient(circle at top right, rgba(255,158,122,.30), rgba(255,158,122,0) 65%); }
+  .urgentes-premium { --ring: 22 24% 39%; position: relative; isolation: isolate; overflow-x: clip; font-family: 'Manrope', system-ui, sans-serif; color: #1C1C1E; }
+  .urgentes-premium::before { content: ''; position: absolute; top: -32px; right: 0; width: min(520px, 90vw); height: 340px; z-index: -1; pointer-events: none; background: radial-gradient(circle at top right, rgba(122,92,77,.18), rgba(122,92,77,0) 65%); }
   .urgentes-premium h1, .urgentes-premium h2, .urgentes-premium h3 { font-family: 'Fraunces', Georgia, serif; font-weight: 350; letter-spacing: -.01em; }
   .urgentes-eyebrow, .urgentes-label, .urgentes-tag { font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .14em; }
   .urgentes-number { font-family: 'JetBrains Mono', monospace; }
   .urgentes-card { background: #FFFFFF; border: 1px solid rgba(20,20,24,.08); border-radius: 20px; box-shadow: 0 10px 30px rgba(20,20,30,.07); }
   .urgentes-task { border-radius: 18px; }
-  .urgentes-task-first { border-color: rgba(242,107,58,.55); box-shadow: 0 10px 30px rgba(20,20,30,.07), 0 0 0 1px rgba(242,107,58,.35); }
+  .urgentes-task-first { border-color: rgba(139,107,91,.55); box-shadow: 0 10px 30px rgba(20,20,30,.07), 0 0 0 1px rgba(139,107,91,.30); }
   .urgentes-tag { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 10px; font-size: 10px; font-weight: 700; line-height: 1.4; }
   .urgentes-field { height: 48px; border-radius: 12px; border-color: rgba(20,20,24,.14); background: #FFFFFF; font-family: 'Manrope', system-ui, sans-serif; }
-  .urgentes-field:focus-visible { border-color: rgba(242,107,58,.65); box-shadow: 0 0 0 3px rgba(255,158,122,.28); }
-  .urgentes-primary { background: linear-gradient(135deg, #FF9E7A, #F26B3A); color: #1C0F07 !important; box-shadow: 0 10px 24px rgba(242,107,58,.28); }
+  .urgentes-field:focus-visible { border-color: rgba(122,92,77,.65); box-shadow: 0 0 0 3px rgba(122,92,77,.20); }
+  .urgentes-primary { background: linear-gradient(135deg, #8B6B5B, #6D5043); color: #FFFFFF !important; box-shadow: 0 10px 24px rgba(109,80,67,.28); }
   .urgentes-primary:hover { filter: brightness(1.04); }
   .urgentes-primary:disabled { box-shadow: none; }
-  .urgentes-check { display: grid; place-items: center; position: relative; color: #1C0F07; }
+  .urgentes-check { display: grid; place-items: center; position: relative; color: #FFFFFF; }
   .urgentes-check::before { content: ''; position: absolute; inset: 8px; border-radius: 999px; border: 1.5px solid rgba(20,20,24,.35); background: #FFFFFF; transition: background .15s ease, border-color .15s ease; }
-  .urgentes-check:hover::before { border-color: rgba(242,107,58,.75); }
-  .urgentes-check[data-state='checked']::before { background: linear-gradient(135deg, #FF9E7A, #F26B3A); border-color: transparent; }
+  .urgentes-check:hover::before { border-color: rgba(122,92,77,.75); }
+  .urgentes-check[data-state='checked']::before { background: linear-gradient(135deg, #8B6B5B, #6D5043); border-color: transparent; }
   .urgentes-check svg { position: relative; z-index: 1; width: 16px; height: 16px; }
   .urgentes-slider > span { height: 6px; background: rgba(20,20,24,.10); }
-  .urgentes-slider > span > span { background: linear-gradient(90deg, #FF9E7A, #F26B3A); }
-  .urgentes-slider [role='slider'] { width: 24px !important; height: 24px !important; border: 2px solid #F26B3A !important; background: #FFFFFF !important; box-shadow: 0 4px 14px rgba(242,107,58,.35); }
+  .urgentes-slider > span > span { background: #7A5C4D; }
+  .urgentes-slider [role='slider'] { width: 24px !important; height: 24px !important; border: 2px solid #7A5C4D !important; background: #FFFFFF !important; box-shadow: 0 4px 14px rgba(122,92,77,.35); }
 }
 
 :where(button.bg-primary, button.bg-primary *, a.bg-primary, a.bg-primary *, .brand-button, .brand-button *) { color: #FFFFFF !important; }
