@@ -109,3 +109,12 @@ export function rotuloJanela(inicio: string, fimJanela: string): string {
   };
   return `Bloco das ${curto(inicio)} às ${curto(fimJanela)}`;
 }
+
+/** Janela curta para o topo do card: 9h às 10h. */
+export function rotuloCurtoJanela(inicio: string, fimJanela: string): string {
+  const curto = (hora: string) => {
+    const [h, m] = hora.split(":");
+    return m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}`;
+  };
+  return `${curto(inicio)} às ${curto(fimJanela)}`;
+}

@@ -7,13 +7,13 @@ import {
   CircleSlash,
   Circle,
   Loader2,
+  MoreHorizontal,
   Pause,
   Play,
   Star,
   Target,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { GradeHoras } from "@/components/hoje/GradeHoras";
 import { PendenciasDeOntem } from "@/components/hoje/PendenciasDeOntem";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,7 +33,6 @@ import { useScheduleAction, useToggleAction } from "@/hooks/useActions";
 import {
   chaveDaOcorrencia,
   useConcluirOcorrencia,
-  useRemarcarDaquiEmDiante,
 } from "@/hooks/useCompromissos";
 import {
   usePlanos,
@@ -47,7 +46,7 @@ import {
   segundosDoCronometro,
 } from "@/lib/agenda";
 import { getFrequencia, quantidadePorExecucao } from "@/lib/execucao";
-import { agruparFila, entradasDaGrade, rotuloJanela } from "@/lib/filaBloco";
+import { agruparFila, rotuloCurtoJanela } from "@/lib/filaBloco";
 import {
   cumprimentoAgenda,
   escolherPrioridadeDoDia,
@@ -102,25 +101,10 @@ export default function HojePage() {
     [blocosDoDia],
   );
   const ocupadosGoogle = blocosDoDia.length - blocosHoje.length;
-  // Ancora mais fila: tarefas na mesma ancora viram um bloco com janela e
-  // ordem numerada, posicionado na grade no horario da ancora. Fila solta
-  // no topo da tela nao diz quando ela acontece.
-  const blocosGrade = useMemo(
-    () =>
-      entradasDaGrade(agruparFila(blocosDoDia)).map((entrada) =>
-        entrada.grupo.agrupado
-          ? {
-              ...entrada.grupo.itens[0],
-              id: `fila-${entrada.inicio}`,
-              titulo: rotuloJanela(entrada.inicio, entrada.fim),
-              inicio: entrada.inicio,
-              fim: entrada.fim,
-              filaItens: entrada.grupo.itens,
-            }
-          : entrada.grupo.itens[0],
-      ),
-    [blocosDoDia],
-  );
+  // Ancora mais fila em lista vertical: cada grupo vira um card na
+  // sequencia do dia, com a janela no topo e a fila numerada dentro.
+  // Grade de horas com fila dentro sobrepoe blocos vizinhos e esconde o dia.
+  const gruposDoDia = useMemo(() => agruparFila(blocosDoDia), [blocosDoDia]);
   /** Legenda: só as áreas que têm bloco hoje, na ordem em que aparecem. */
   const areasDoDia = useMemo(() => {
     const vistas = new Map<string, string>();
@@ -244,7 +228,6 @@ export default function HojePage() {
   const toggleTarefa = useToggleTarefa();
   const toggleAction = useToggleAction();
   const concluirOcorrencia = useConcluirOcorrencia();
-  const remarcarCompromisso = useRemarcarDaquiEmDiante();
   const reagendarTarefa = useReagendarTarefa();
   const remarcarAvulsa = useScheduleAction();
   const [concluindoId, setConcluindoId] = useState<string | null>(null);
@@ -331,46 +314,6 @@ export default function HojePage() {
     }
   };
 
-  /** Arrastar um bloco para outro horário do mesmo dia, como no Calendário. */
-  const moverBloco = async (bloco: BlocoAgendaDia, hora: string) => {
-    if (bloco.tipo === "google" || bloco.filaItens || hora === bloco.inicio) return;
-    const duracao = Math.max(
-      5,
-      horarioEmMinutos(bloco.fim) - horarioEmMinutos(bloco.inicio),
-    );
-    try {
-      if (bloco.tipo === "plano") {
-        await reagendarTarefa.mutateAsync({
-          id: bloco.origemId,
-          data: bloco.data,
-          horaInicio: hora,
-          duracaoMinutos: duracao,
-        });
-      } else if (bloco.tipo === "avulsa") {
-        await remarcarAvulsa.mutateAsync({
-          id: bloco.origemId,
-          data: bloco.data,
-          horaInicio: hora,
-          duracaoMinutos: duracao,
-        });
-      } else {
-        const fim = horarioEmMinutos(hora) + duracao;
-        // Remarcar compromisso vale deste dia em diante: as ocorrencias
-        // que ja passaram ficam com o horario que tiveram.
-        await remarcarCompromisso.mutateAsync({
-          compromisso: chaveDaOcorrencia(bloco.origemId, bloco.data),
-          data: bloco.data,
-          hora_inicio: hora,
-          hora_fim: `${String(Math.floor(fim / 60)).padStart(2, "0")}:${String(fim % 60).padStart(2, "0")}`,
-          hoje: hojeISO,
-        });
-      }
-      setBlocoAberto(null);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível mover o bloco.");
-    }
-  };
-
   const alternarTimer = (bloco: BlocoAgendaDia) => {
     if (bloco.tipo === "plano" && bloco.agendamento) {
       alternarCronometro.mutate(bloco.agendamento, {
@@ -387,6 +330,283 @@ export default function HojePage() {
       localStorage.setItem(TIMER_LOCAL(bloco.id), String(inicio));
       setTimersLocais((t) => ({ ...t, [bloco.id]: inicio }));
     }
+  };
+
+
+  /** Detalhe aberto de um bloco: primeiro passo, motivo e acoes. */
+  const renderDetalhe = (bloco: BlocoAgendaDia) => {
+    const ref = referenciaBloco(bloco);
+    const motivo = ref ? motivos?.get(chaveMotivo(ref, bloco.data)) : undefined;
+    const doCoach = ref ? linhasCoach?.get(ref) : undefined;
+    const tarefaDoBloco = bloco.tarefaId ? taskById.get(bloco.tarefaId) : undefined;
+    const primeiroPasso =
+      tarefaDoBloco?.primeiro_passo?.trim() || doCoach?.primeiroPasso?.trim() || "";
+    const versaoMinima =
+      tarefaDoBloco?.versao_minima?.trim() || doCoach?.versaoMinima?.trim() || "";
+    const perdido = naoExecutado(bloco, agora);
+    const ehTop = Boolean(ref) && ref === prioridadeHoje;
+    const bloqueado = bloco.tipo === "plano" && bloco.concluido;
+    const inicio = inicioLocal(bloco.id);
+    const segundos = bloco.agendamento
+      ? segundosDoCronometro(bloco.agendamento, agora.getTime())
+      : inicio
+        ? Math.floor((agora.getTime() - inicio) / 1000)
+        : 0;
+    const timerAtivo = bloco.agendamento
+      ? Boolean(bloco.agendamento.cronometro_iniciado_em)
+      : Boolean(inicio);
+    return (
+      <div className="px-3 pb-3">
+        {(primeiroPasso || versaoMinima || doCoach?.frase) && (
+          <div className="mt-2 space-y-1 border-t pt-2 text-[11px] leading-snug">
+            {primeiroPasso && (
+              <div>
+                <span className="font-semibold">1️⃣ Primeiro passo:</span>{" "}
+                {primeiroPasso}
+              </div>
+            )}
+            {versaoMinima && (
+              <div>
+                <span className="font-semibold">📉 Mínimo:</span> {versaoMinima}
+              </div>
+            )}
+            {doCoach?.frase && <div>💭 {doCoach.frase}</div>}
+          </div>
+        )}
+
+        {motivo && (
+          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+            <CheckCircle2 className="h-3.5 w-3.5" />{MOTIVO_LABEL[motivo]}
+          </span>
+        )}
+
+        {perdido && !motivo && (
+          <div className="mt-2 space-y-2">
+            <p className="text-[11px] text-muted-foreground">O horário passou. O que aconteceu?</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {MOTIVOS.map((m) => (
+                <Button
+                  key={m.id}
+                  size="sm"
+                  variant={exigeTexto(m.id) && outroAberto === bloco.id ? "default" : "outline"}
+                  className="h-7 px-2.5 text-[11px]"
+                  disabled={registrarMotivo.isPending}
+                  onClick={() =>
+                    exigeTexto(m.id)
+                      ? (setOutroAberto(bloco.id), setObsAberta(bloco.id))
+                      : escolherMotivo(bloco, m.id)
+                  }
+                >
+                  {m.label}
+                </Button>
+              ))}
+            </div>
+            {obsAberta === bloco.id || outroAberto === bloco.id ? (
+              <div className="space-y-1.5">
+                <input
+                  autoFocus
+                  maxLength={500}
+                  placeholder={outroAberto === bloco.id ? "Qual foi o motivo" : "Observação (opcional)"}
+                  value={obs[bloco.id] ?? ""}
+                  onChange={(e) => setObs((o) => ({ ...o, [bloco.id]: e.target.value }))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && outroAberto === bloco.id) escolherMotivo(bloco, "outro");
+                  }}
+                  className="h-7 w-full rounded-md border bg-background px-2 text-[11px]"
+                />
+                {outroAberto === bloco.id && (
+                  <Button
+                    size="sm"
+                    className="h-7 px-2.5 text-[11px]"
+                    disabled={!obs[bloco.id]?.trim() || registrarMotivo.isPending}
+                    onClick={() => escolherMotivo(bloco, "outro")}
+                  >
+                    Salvar motivo
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline" onClick={() => setObsAberta(bloco.id)}>+ observação</button>
+            )}
+          </div>
+        )}
+
+        {/* Bloco concluído com o relógio correndo é estado
+            inconsistente, mas acontecia — e aqui todos os
+            botões sumiam, deixando um cronômetro que ninguém
+            parava. Estado que pode existir precisa ter saída. */}
+        {bloqueado && timerAtivo && (
+          <div className="mt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1.5 px-2.5 text-[11px]"
+              disabled={alternarCronometro.isPending}
+              onClick={() => alternarTimer(bloco)}
+            >
+              <Pause className="h-3.5 w-3.5" />
+              Parar cronômetro
+            </Button>
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              Esta tarefa já está concluída, mas o cronômetro
+              ficou correndo. Pare para o tempo não seguir
+              contando.
+            </p>
+          </div>
+        )}
+
+        {!bloqueado && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Button
+              size="sm"
+              className="h-7 gap-1.5 px-2.5 text-[11px]"
+              disabled={alternarCronometro.isPending}
+              onClick={() => alternarTimer(bloco)}
+            >
+              {timerAtivo ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              {timerAtivo ? "Pausar" : segundos > 0 ? "Continuar" : "Iniciar"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1.5 px-2.5 text-[11px]"
+              disabled={concluindoId === bloco.id}
+              onClick={() => marcarFeito(bloco)}
+            >
+              {concluindoId === bloco.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Circle className="h-3.5 w-3.5" />}
+              {perdido ? "Fiz depois" : "Concluir"}
+            </Button>
+            {ref && (
+              <Button
+                size="sm"
+                variant={ehTop ? "default" : "outline"}
+                className="h-7 gap-1.5 px-2.5 text-[11px]"
+                disabled={definirPrioridade.isPending}
+                onClick={() => alternarPrioridade(bloco)}
+              >
+                <Star className={`h-3.5 w-3.5 ${ehTop ? "fill-current" : ""}`} />
+                {ehTop ? "É a prioridade" : "Prioridade do dia"}
+              </Button>
+            )}
+          </div>
+        )}
+
+        {perdido && !bloco.concluido && (
+          <div className="mt-2 border-t pt-2">
+            {!ehTarefaUnica(bloco) ? (
+              <p className="text-[11px] text-muted-foreground">
+                Rotina: volta sozinha no próximo dia. Segue como não cumprida no gráfico e no % da meta.
+              </p>
+            ) : remarcando?.id === bloco.id ? (
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-muted-foreground">Tarefa única: continua pendente até ser feita.</p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="date"
+                    min={hojeISO}
+                    value={remarcando.data}
+                    onChange={(e) => setRemarcando((r) => (r ? { ...r, data: e.target.value } : r))}
+                    className="h-7 rounded-md border bg-background px-2 text-[11px]"
+                  />
+                  <input
+                    type="time"
+                    value={remarcando.hora}
+                    onChange={(e) => setRemarcando((r) => (r ? { ...r, hora: e.target.value } : r))}
+                    className="h-7 rounded-md border bg-background px-2 text-[11px]"
+                  />
+                  <Button
+                    size="sm"
+                    className="h-7 px-2.5 text-[11px]"
+                    disabled={!remarcando.data || !remarcando.hora || reagendarTarefa.isPending || remarcarAvulsa.isPending}
+                    onClick={() => confirmarRemarcacao(bloco)}
+                  >
+                    Confirmar
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => setRemarcando(null)}>
+                    Cancelar
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[11px] text-muted-foreground">Tarefa única: continua pendente até ser feita.</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1.5 px-2.5 text-[11px]"
+                  onClick={() => setRemarcando({ id: bloco.id, data: amanhaISO, hora: bloco.inicio })}
+                >
+                  <CalendarCheck className="h-3.5 w-3.5" />Remarcar
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  /** Linha compacta de uma tarefa ou compromisso, nome inteiro sem cortar. */
+  const renderLinha = (bloco: BlocoAgendaDia, numero?: number) => {
+    const inicio = inicioLocal(bloco.id);
+    const timerAtivo = bloco.agendamento
+      ? Boolean(bloco.agendamento.cronometro_iniciado_em)
+      : Boolean(inicio);
+    const segundos = bloco.agendamento
+      ? segundosDoCronometro(bloco.agendamento, agora.getTime())
+      : inicio
+        ? Math.floor((agora.getTime() - inicio) / 1000)
+        : 0;
+    const ref = referenciaBloco(bloco);
+    const ehTop = Boolean(ref) && ref === prioridadeHoje;
+    const aberto = blocoAberto === bloco.id;
+    const podeAgir = bloco.tipo !== "google";
+    return (
+      <li key={bloco.id} className="border-t first:border-t-0">
+        <div className={`flex items-start gap-2 px-3 py-2 ${bloco.concluido ? "opacity-60" : ""}`}>
+          {numero != null && (
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary-soft)] text-[11px] font-bold text-[var(--brand-primary)]">
+              {numero}
+            </span>
+          )}
+          <button
+            type="button"
+            className="min-w-0 flex-1 text-left"
+            aria-expanded={aberto}
+            onClick={() => setBlocoAberto(aberto ? null : bloco.id)}
+          >
+            <span className={`block text-sm font-medium leading-snug ${bloco.concluido ? "line-through" : ""}`}>
+              {bloco.titulo}
+            </span>
+            <span className="block text-[11px] text-muted-foreground">
+              {numero == null ? `${bloco.inicio} às ${bloco.fim}` : ""}
+              {bloco.area ? `${numero == null ? " · " : ""}${bloco.area}` : ""}
+              {ehTop ? " · prioridade do dia" : ""}
+              {bloco.tipo === "google" ? " · Google Agenda" : ""}
+            </span>
+          </button>
+          {timerAtivo && (
+            <span className="shrink-0 pt-1 text-[11px] font-bold tabular-nums text-[var(--brand-accent)]">
+              {formatCronometro(segundos)}
+            </span>
+          )}
+          {podeAgir && (
+            <>
+              <Button size="sm" variant="ghost" className="h-7 w-7 shrink-0 rounded-full p-0" aria-label={timerAtivo ? "Pausar" : "Iniciar"} disabled={alternarCronometro.isPending || bloco.concluido} onClick={() => alternarTimer(bloco)}>
+                {timerAtivo ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              </Button>
+              <Button size="sm" variant="ghost" className="h-7 w-7 shrink-0 rounded-full p-0" aria-label="Concluir" disabled={concluindoId === bloco.id || bloco.concluido} onClick={() => marcarFeito(bloco)}>
+                {concluindoId === bloco.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+              </Button>
+            </>
+          )}
+          <Button size="sm" variant="ghost" className="h-7 w-7 shrink-0 rounded-full p-0" aria-label="Abrir opções do bloco" aria-expanded={aberto} onClick={() => setBlocoAberto(aberto ? null : bloco.id)}>
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </div>
+        {aberto && renderDetalhe(bloco)}
+      </li>
+    );
   };
 
   const dataFormatada = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
@@ -477,299 +697,49 @@ export default function HojePage() {
           ) : (
             <>
 
-              {blocosGrade.length > 0 && (
-              <GradeHoras
-                blocos={blocosGrade}
-                agora={agora}
-                abertoId={blocoAberto}
-                onAbrir={setBlocoAberto}
-                onMover={moverBloco}
-                renderBloco={(bloco, { aberto }) => {
-                  if (bloco.filaItens) {
-                    return (
-                      <div>
-                        <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-                          <span className="text-xs font-bold">{bloco.titulo}</span>
-                          <span className="text-[10px] opacity-80">Fila por prioridade, dentro desta janela</span>
-                        </div>
-                        <ol className="space-y-1">
-                          {bloco.filaItens.map((item, indice) => {
-                            const inicioItem = inicioLocal(item.id);
-                            const timerAtivo = item.agendamento
-                              ? Boolean(item.agendamento.cronometro_iniciado_em)
-                              : Boolean(inicioItem);
-                            return (
-                              <li key={item.id} className="flex items-center gap-2 rounded-md bg-card/70 px-2 py-1.5">
-                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary-soft)] text-[11px] font-bold text-[var(--brand-primary)]">{indice + 1}</span>
-                                <span className={`min-w-0 flex-1 truncate text-xs font-semibold ${item.concluido ? "line-through" : ""}`} title={item.titulo}>{item.titulo}</span>
-                                <Button size="sm" variant="outline" className="h-7 w-7 shrink-0 rounded-full p-0" aria-label={timerAtivo ? "Pausar" : "Iniciar"} disabled={alternarCronometro.isPending || item.concluido} onClick={() => alternarTimer(item)}>
-                                  {timerAtivo ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                                </Button>
-                                <Button size="sm" variant="outline" className="h-7 w-7 shrink-0 rounded-full p-0" aria-label="Concluir" disabled={concluindoId === item.id || item.concluido} onClick={() => marcarFeito(item)}>
-                                  {concluindoId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                                </Button>
-                              </li>
-                            );
-                          })}
-                        </ol>
-                      </div>
-                    );
-                  }
-                  const ref = referenciaBloco(bloco);
-                  const motivo = ref ? motivos?.get(chaveMotivo(ref, bloco.data)) : undefined;
-                  // O que ela escreveu na tarefa ganha do que o coach gerou,
-                  // igual à mensagem do WhatsApp: uma regra só, nos dois lugares.
-                  const doCoach = ref ? linhasCoach?.get(ref) : undefined;
-                  const tarefaDoBloco = bloco.tarefaId ? taskById.get(bloco.tarefaId) : undefined;
-                  const primeiroPasso =
-                    tarefaDoBloco?.primeiro_passo?.trim() || doCoach?.primeiroPasso?.trim() || "";
-                  const versaoMinima =
-                    tarefaDoBloco?.versao_minima?.trim() || doCoach?.versaoMinima?.trim() || "";
-                  const perdido = naoExecutado(bloco, agora);
-                  const ehTop = Boolean(ref) && ref === prioridadeHoje;
-                  const bloqueado = bloco.tipo === "plano" && bloco.concluido;
-                  // Cronômetro: tarefa de plano guarda no banco e atravessa
-                  // dispositivos; avulsa e compromisso contam só neste navegador.
-                  const inicio = inicioLocal(bloco.id);
-                  const segundos = bloco.agendamento
-                    ? segundosDoCronometro(bloco.agendamento, agora.getTime())
-                    : inicio
-                      ? Math.floor((agora.getTime() - inicio) / 1000)
-                      : 0;
-                  const timerAtivo = bloco.agendamento
-                    ? Boolean(bloco.agendamento.cronometro_iniciado_em)
-                    : Boolean(inicio);
-                  const minutosMedidos = minutosReaisDoCronometro(segundos);
+              <ol className="space-y-2">
+                {gruposDoDia.map((grupo) => {
+                  const agoraMin = agora.getHours() * 60 + agora.getMinutes();
+                  const emAndamento =
+                    agoraMin >= horarioEmMinutos(grupo.inicio) &&
+                    agoraMin < horarioEmMinutos(grupo.fimJanela);
+                  const tudoFeito = grupo.itens.every((item) => item.concluido);
+                  const area = grupo.itens.find((item) => item.area)?.area;
                   return (
-                    <>
-                      <div className="flex items-start gap-2">
-                        <div className="min-w-0 flex-1">
-                          {/* Sem opacity nem text-muted: a cor do bloco já vem
-                              da área, medida para ter contraste nos dois
-                              estados. Baixar a opacidade quebraria isso. */}
-                          <div className={`text-xs font-semibold ${aberto ? "" : "truncate"} ${bloco.concluido ? "line-through" : ""}`}>
-                            {bloco.titulo}
-                          </div>
-                          <div className={`text-[10px] opacity-90 ${aberto ? "" : "truncate"}`}>
-                            {bloco.inicio}–{bloco.fim}
-                            {bloco.area ? ` · ${bloco.area}` : ""}
-                            {ehTop && " · prioridade do dia"}
-                            {bloco.tipo === "google" && " · Google Agenda"}
-                          </div>
-                        </div>
-                        {timerAtivo ? (
-                          <span className="shrink-0 text-[11px] font-bold tabular-nums text-[var(--brand-accent)]">
-                            {formatCronometro(segundos)}
+                    <li
+                      key={`${grupo.inicio}-${grupo.itens[0].id}`}
+                      className={`overflow-hidden rounded-xl border bg-background ${emAndamento ? "border-[var(--brand-primary)]/60 ring-1 ring-[var(--brand-primary)]/30" : ""} ${tudoFeito ? "opacity-70" : ""}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-2.5">
+                        <span className="text-xs font-bold tabular-nums">
+                          {rotuloCurtoJanela(grupo.inicio, grupo.fimJanela)}
+                        </span>
+                        {area && (
+                          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: corDaArea(area) }} />
+                            {area}
                           </span>
-                        ) : bloco.concluido && minutosMedidos ? (
-                          <span className="shrink-0 text-[10px] font-bold text-muted-foreground">
-                            {minutosMedidos} min
+                        )}
+                        {grupo.agrupado && (
+                          <span className="text-[11px] text-muted-foreground">Fila por prioridade</span>
+                        )}
+                        {emAndamento && (
+                          <span className="ml-auto rounded-full bg-[var(--brand-primary-soft)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--brand-primary)]">
+                            Agora
                           </span>
-                        ) : null}
-                        {aberto && (
-                          <button
-                            type="button"
-                            aria-label="Fechar bloco"
-                            className="-mr-1 -mt-0.5 shrink-0 rounded-full px-1.5 text-sm leading-none text-muted-foreground hover:text-foreground"
-                            onClick={() => setBlocoAberto(null)}
-                          >
-                            ×
-                          </button>
                         )}
                       </div>
-
-                      {aberto && (primeiroPasso || versaoMinima || doCoach?.frase) && (
-                        <div className="mt-2 space-y-1 border-t pt-2 text-[11px] leading-snug">
-                          {primeiroPasso && (
-                            <div>
-                              <span className="font-semibold">1️⃣ Primeiro passo:</span>{" "}
-                              {primeiroPasso}
-                            </div>
-                          )}
-                          {versaoMinima && (
-                            <div>
-                              <span className="font-semibold">📉 Mínimo:</span> {versaoMinima}
-                            </div>
-                          )}
-                          {doCoach?.frase && <div>💭 {doCoach.frase}</div>}
-                        </div>
-                      )}
-
-                      {aberto && motivo && (
-                        <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
-                          <CheckCircle2 className="h-3.5 w-3.5" />{MOTIVO_LABEL[motivo]}
-                        </span>
-                      )}
-
-                      {aberto && perdido && !motivo && (
-                        <div className="mt-2 space-y-2">
-                          <p className="text-[11px] text-muted-foreground">O horário passou. O que aconteceu?</p>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {MOTIVOS.map((m) => (
-                              <Button
-                                key={m.id}
-                                size="sm"
-                                variant={exigeTexto(m.id) && outroAberto === bloco.id ? "default" : "outline"}
-                                className="h-7 px-2.5 text-[11px]"
-                                disabled={registrarMotivo.isPending}
-                                onClick={() =>
-                                  exigeTexto(m.id)
-                                    ? (setOutroAberto(bloco.id), setObsAberta(bloco.id))
-                                    : escolherMotivo(bloco, m.id)
-                                }
-                              >
-                                {m.label}
-                              </Button>
-                            ))}
-                          </div>
-                          {obsAberta === bloco.id || outroAberto === bloco.id ? (
-                            <div className="space-y-1.5">
-                              <input
-                                autoFocus
-                                maxLength={500}
-                                placeholder={outroAberto === bloco.id ? "Qual foi o motivo" : "Observação (opcional)"}
-                                value={obs[bloco.id] ?? ""}
-                                onChange={(e) => setObs((o) => ({ ...o, [bloco.id]: e.target.value }))}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter" && outroAberto === bloco.id) escolherMotivo(bloco, "outro");
-                                }}
-                                className="h-7 w-full rounded-md border bg-background px-2 text-[11px]"
-                              />
-                              {outroAberto === bloco.id && (
-                                <Button
-                                  size="sm"
-                                  className="h-7 px-2.5 text-[11px]"
-                                  disabled={!obs[bloco.id]?.trim() || registrarMotivo.isPending}
-                                  onClick={() => escolherMotivo(bloco, "outro")}
-                                >
-                                  Salvar motivo
-                                </Button>
-                              )}
-                            </div>
-                          ) : (
-                            <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline" onClick={() => setObsAberta(bloco.id)}>+ observação</button>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Bloco concluído com o relógio correndo é estado
-                          inconsistente, mas acontecia — e aqui todos os
-                          botões sumiam, deixando um cronômetro que ninguém
-                          parava. Estado que pode existir precisa ter saída. */}
-                      {aberto && bloqueado && timerAtivo && (
-                        <div className="mt-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 gap-1.5 px-2.5 text-[11px]"
-                            disabled={alternarCronometro.isPending}
-                            onClick={() => alternarTimer(bloco)}
-                          >
-                            <Pause className="h-3.5 w-3.5" />
-                            Parar cronômetro
-                          </Button>
-                          <p className="mt-1 text-[10px] text-muted-foreground">
-                            Esta tarefa já está concluída, mas o cronômetro
-                            ficou correndo. Pare para o tempo não seguir
-                            contando.
-                          </p>
-                        </div>
-                      )}
-
-                      {aberto && !bloqueado && (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <Button
-                            size="sm"
-                            className="h-7 gap-1.5 px-2.5 text-[11px]"
-                            disabled={alternarCronometro.isPending}
-                            onClick={() => alternarTimer(bloco)}
-                          >
-                            {timerAtivo ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                            {timerAtivo ? "Pausar" : segundos > 0 ? "Continuar" : "Iniciar"}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 gap-1.5 px-2.5 text-[11px]"
-                            disabled={concluindoId === bloco.id}
-                            onClick={() => marcarFeito(bloco)}
-                          >
-                            {concluindoId === bloco.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Circle className="h-3.5 w-3.5" />}
-                            {perdido ? "Fiz depois" : "Concluir"}
-                          </Button>
-                          {ref && (
-                            <Button
-                              size="sm"
-                              variant={ehTop ? "default" : "outline"}
-                              className="h-7 gap-1.5 px-2.5 text-[11px]"
-                              disabled={definirPrioridade.isPending}
-                              onClick={() => alternarPrioridade(bloco)}
-                            >
-                              <Star className={`h-3.5 w-3.5 ${ehTop ? "fill-current" : ""}`} />
-                              {ehTop ? "É a prioridade" : "Prioridade do dia"}
-                            </Button>
-                          )}
-                        </div>
-                      )}
-
-                      {aberto && perdido && !bloco.concluido && (
-                        <div className="mt-2 border-t pt-2">
-                          {!ehTarefaUnica(bloco) ? (
-                            <p className="text-[11px] text-muted-foreground">
-                              Rotina: volta sozinha no próximo dia. Segue como não cumprida no gráfico e no % da meta.
-                            </p>
-                          ) : remarcando?.id === bloco.id ? (
-                            <div className="space-y-1.5">
-                              <p className="text-[11px] text-muted-foreground">Tarefa única: continua pendente até ser feita.</p>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <input
-                                  type="date"
-                                  min={hojeISO}
-                                  value={remarcando.data}
-                                  onChange={(e) => setRemarcando((r) => (r ? { ...r, data: e.target.value } : r))}
-                                  className="h-7 rounded-md border bg-background px-2 text-[11px]"
-                                />
-                                <input
-                                  type="time"
-                                  value={remarcando.hora}
-                                  onChange={(e) => setRemarcando((r) => (r ? { ...r, hora: e.target.value } : r))}
-                                  className="h-7 rounded-md border bg-background px-2 text-[11px]"
-                                />
-                                <Button
-                                  size="sm"
-                                  className="h-7 px-2.5 text-[11px]"
-                                  disabled={!remarcando.data || !remarcando.hora || reagendarTarefa.isPending || remarcarAvulsa.isPending}
-                                  onClick={() => confirmarRemarcacao(bloco)}
-                                >
-                                  Confirmar
-                                </Button>
-                                <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => setRemarcando(null)}>
-                                  Cancelar
-                                </Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-[11px] text-muted-foreground">Tarefa única: continua pendente até ser feita.</p>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 gap-1.5 px-2.5 text-[11px]"
-                                onClick={() => setRemarcando({ id: bloco.id, data: amanhaISO, hora: bloco.inicio })}
-                              >
-                                <CalendarCheck className="h-3.5 w-3.5" />Remarcar
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </>
+                      <ol>
+                        {grupo.itens.map((item, indice) =>
+                          renderLinha(item, grupo.agrupado ? indice + 1 : undefined),
+                        )}
+                      </ol>
+                    </li>
                   );
-                }}
-              />
-              )}
+                })}
+              </ol>
               <p className="mt-3 border-t pt-3 text-[11px] text-muted-foreground">
-                Toque num bloco para abrir, arraste para mudar o horário. Registrar o motivo explica o que houve, mas não marca o bloco como feito.
+                Toque numa tarefa para abrir as opções. Registrar o motivo explica o que houve, mas não marca o bloco como feito.
               </p>
             </>
           )}
