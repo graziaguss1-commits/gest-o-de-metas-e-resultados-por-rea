@@ -214,9 +214,7 @@ export function GradeSemana({
       }
     });
     porAncora.forEach((lista) => {
-      const itens = ordenarFila(
-        lista.map((item) => ({ ...item, tipo: "plano" as const })),
-      ) as BlocoGradeSemana[];
+      const itens = ordenarFila(lista);
       const primeiro = itens[0];
       const soma = itens.reduce(
         (total, item) =>

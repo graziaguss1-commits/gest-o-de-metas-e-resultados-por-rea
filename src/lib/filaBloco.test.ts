@@ -86,3 +86,30 @@ describe("rotuloCurtoJanela", () => {
     expect(rotuloCurtoJanela("15:00", "15:45")).toBe("15h às 15h45");
   });
 });
+
+describe("ordenarFila nao mexe no item", () => {
+  it("ordena sem exigir tipo, para a chamadora nao inventar um tipo falso", () => {
+    // A grade da Semana usa tipo "acao", que nao existe em ItemFila. Se
+    // ordenarFila voltar a exigir tipo, esta chamada para de compilar e
+    // alguem de novo vai calar o erro reescrevendo o tipo para "plano".
+    const itens = [
+      { tipo: "acao" as const, titulo: "B", impacto: 3 },
+      { tipo: "acao" as const, titulo: "A", impacto: 5 },
+    ];
+    expect(ordenarFila(itens).map((i) => i.titulo)).toEqual(["A", "B"]);
+  });
+
+  it("devolve os itens com o tipo original, nunca reescrito", () => {
+    const itens = [{ tipo: "acao" as const, titulo: "A", ordem: 1 }];
+    expect(ordenarFila(itens)[0].tipo).toBe("acao");
+  });
+
+  it("nao altera o array recebido", () => {
+    const itens = [
+      { tipo: "plano" as const, inicio: "09:00", fim: "09:30", titulo: "B" },
+      { tipo: "plano" as const, inicio: "09:00", fim: "09:30", titulo: "A" },
+    ];
+    ordenarFila(itens);
+    expect(itens.map((i) => i.titulo)).toEqual(["B", "A"]);
+  });
+});
