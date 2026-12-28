@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chaveMotivo, exigeTexto, MOTIVOS, referenciaBloco, resumoNaoExecutados, type MotivoId } from "./motivos";
+import { chaveMotivo, exigeTexto, MOTIVOS, referenciaBloco, resumoNaoExecutados, resumoPlanejadosSemana, type MotivoId } from "./motivos";
 
 const agora = new Date(2026, 9, 12, 12, 0);
 const b = (id: string, p: Record<string, unknown> = {}) => ({
@@ -41,5 +41,44 @@ describe("motivo Outro", () => {
   it("é o único que exige texto escrito", () => {
     const comTexto = MOTIVOS.filter((m) => exigeTexto(m.id)).map((m) => m.id);
     expect(comTexto).toEqual(["outro"]);
+  });
+});
+
+describe("blocos planejados da semana passada", () => {
+  const bloco = (id: string, tarefaId: string, p: Record<string, unknown> = {}) => ({
+    id, origemId: id, tarefaId, titulo: `Tarefa ${tarefaId}`, data: "2026-10-12",
+    inicio: "09:00", fim: "10:00", tipo: "plano" as const, ...p,
+  });
+
+  it("conta só blocos das ações escolhidas no planejamento, com percentual", () => {
+    const motivos = new Map<string, MotivoId>([[chaveMotivo("ag:2", "2026-10-12"), "cansaco"]]);
+    const r = resumoPlanejadosSemana([
+      bloco("1", "a", { concluido: true }),
+      bloco("2", "a"),
+      bloco("3", "b"),
+      // rotina e compromisso fora do planejamento não viram falta
+      { id: "c", origemId: "c", titulo: "Fixo", data: "2026-10-12", inicio: "09:00", fim: "10:00", tipo: "compromisso" as const },
+      bloco("4", "a", { inicio: "15:00", fim: "16:00" }),
+    ], motivos, agora, ["a"]);
+    expect(r.planejados).toBe(2);
+    expect(r.executados).toBe(1);
+    expect(r.percentual).toBe(50);
+    expect(r.porMotivo.map((m) => m.motivo)).toEqual(["cansaco"]);
+    expect(r.ajuste).toContain("manhã");
+  });
+
+  it("sem planejamento salvo, não inventa número", () => {
+    const r = resumoPlanejadosSemana([bloco("1", "a")], new Map(), agora, null);
+    expect(r.temPlanejamento).toBe(false);
+    expect(r.planejados).toBe(0);
+    expect(r.percentual).toBeNull();
+    expect(r.ajuste).toBeNull();
+  });
+
+  it("sem motivo registrado, ajuste vem do bloco mais perdido e sem barra de sem motivo", () => {
+    const r = resumoPlanejadosSemana([bloco("1", "a"), bloco("2", "a")], new Map(), agora, ["a"]);
+    expect(r.porMotivo).toEqual([]);
+    expect(r.blocoMaisPerdido).toEqual({ titulo: "Tarefa a", total: 2 });
+    expect(r.ajuste).toContain("Tarefa a");
   });
 });
