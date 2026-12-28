@@ -155,6 +155,52 @@ export function progressoReal(valorAtual: number, valorAlvo: number, isInverse: 
   return Math.max(0, Math.min(1, valorAtual / valorAlvo));
 }
 
+/**
+ * Percentual atingido para o fechamento da meta.
+ *
+ * Reaproveita progressoReal, então a leitura final bate com a barra que ela
+ * já via no card, inclusive na meta inversa. Alvo zero devolve null: sem
+ * alvo não existe percentual honesto para mostrar, e a tela diz isso em vez
+ * de inventar 0% ou 100%.
+ */
+export function percentualAtingido(
+  valorFinal: number,
+  valorAlvo: number,
+  isInverse: boolean,
+): number | null {
+  if (!Number.isFinite(valorFinal) || !Number.isFinite(valorAlvo) || valorAlvo === 0) {
+    return null;
+  }
+  return Math.round(progressoReal(valorFinal, valorAlvo, isInverse) * 100);
+}
+
+/**
+ * Marcador do aprendizado gravado ao finalizar.
+ *
+ * Sem coluna nova no banco, o aprendizado mora em meta_comentarios com este
+ * começo fixo. É o marcador que separa o fechamento de um comentário comum
+ * e permite mostrar o texto na seção de finalizadas.
+ */
+export const MARCADOR_APRENDIZADO_FINALIZACAO =
+  "Finalização da meta. O que aprendi / o que fica para 2027: ";
+
+export function montarComentarioFinalizacao(aprendizado: string): string {
+  return `${MARCADOR_APRENDIZADO_FINALIZACAO}${aprendizado.trim()}`;
+}
+
+/** Aprendizado do fechamento mais recente, ou null se ela não registrou. */
+export function extrairAprendizadoFinalizacao(
+  comentarios: Pick<Comentario, "conteudo" | "created_at">[],
+): string | null {
+  const deFinalizacao = comentarios
+    .filter((c) => c.conteudo.startsWith(MARCADOR_APRENDIZADO_FINALIZACAO))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const ultimo = deFinalizacao[deFinalizacao.length - 1];
+  if (!ultimo) return null;
+  const texto = ultimo.conteudo.slice(MARCADOR_APRENDIZADO_FINALIZACAO.length).trim();
+  return texto || null;
+}
+
 export function progressoEsperado(dataInicio: string, dataFim: string): number {
   const inicio = new Date(dataInicio).getTime();
   const fim = new Date(dataFim).getTime();

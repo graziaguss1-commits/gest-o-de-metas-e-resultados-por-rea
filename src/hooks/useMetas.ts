@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
-import type {
-  Comentario,
-  Lancamento,
-  Meta,
-  MetaInsert,
-  MetaUpdate,
-  MetaWithResponsavel,
-  MembroResumo,
-  Status,
+import {
+  montarComentarioFinalizacao,
+  todayISO,
+  type Comentario,
+  type Lancamento,
+  type Meta,
+  type MetaInsert,
+  type MetaUpdate,
+  type MetaWithResponsavel,
+  type MembroResumo,
+  type Status,
 } from "@/lib/metas";
 
 const METAS_KEY = ["metas"] as const;
@@ -392,6 +394,83 @@ export function useArquivarMeta() {
       qc.invalidateQueries({ queryKey: METAS_KEY });
       qc.invalidateQueries({ queryKey: METAS_ARQUIVADAS_KEY });
       // Os planos da meta somem junto, e eles vem de outra consulta.
+      qc.invalidateQueries({ queryKey: ["planos"] });
+    },
+  });
+}
+
+/** Comentários de várias metas de uma vez, para a seção de finalizadas. */
+export function useComentariosDasMetas(metaIds: string[]) {
+  const chave = [...metaIds].sort().join(",");
+  return useQuery({
+    queryKey: ["metas", "comentarios-varias", chave],
+    enabled: metaIds.length > 0,
+    queryFn: async (): Promise<Comentario[]> => {
+      const { data, error } = await supabase
+        .from("meta_comentarios")
+        .select("*")
+        .in("meta_id", metaIds)
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data as Comentario[]) ?? [];
+    },
+  });
+}
+
+export type FinalizarMetaInput = {
+  metaId: string;
+  valorFinal: number;
+  aprendizado?: string;
+};
+
+/**
+ * Finaliza uma meta vendo o resultado antes.
+ *
+ * Sem migração e sem apagar nada: o resultado final vira lançamento no
+ * histórico e valor_atual da meta, o aprendizado fica em meta_comentarios
+ * com marcador próprio, e arquivada_em tira a meta do painel. Reabrir é
+ * desarquivar, e a meta volta inteira com o histórico do fechamento.
+ */
+export function useFinalizarMeta() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ metaId, valorFinal, aprendizado }: FinalizarMetaInput) => {
+      const { data: user } = await supabase.auth.getUser();
+      const uid = user.user?.id;
+      if (!uid) throw new Error("Sessão expirada. Faça login novamente.");
+
+      const { error: lancErr } = await supabase.from("meta_lancamentos").insert({
+        meta_id: metaId,
+        valor: valorFinal,
+        data_lancamento: todayISO(),
+        observacao: "Resultado final ao finalizar a meta.",
+        lancado_por: uid,
+      });
+      if (lancErr) throw lancErr;
+
+      const texto = aprendizado?.trim();
+      if (texto) {
+        const { error: comentarioErr } = await supabase.from("meta_comentarios").insert({
+          meta_id: metaId,
+          conteudo: montarComentarioFinalizacao(texto),
+          autor_id: uid,
+        });
+        if (comentarioErr) throw comentarioErr;
+      }
+
+      const { error: updErr } = await supabase
+        .from("metas")
+        .update({ valor_atual: valorFinal, arquivada_em: new Date().toISOString() })
+        .eq("id", metaId);
+      if (updErr) throw updErr;
+    },
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: METAS_KEY });
+      qc.invalidateQueries({ queryKey: METAS_ARQUIVADAS_KEY });
+      qc.invalidateQueries({ queryKey: ["metas", vars.metaId] });
+      qc.invalidateQueries({ queryKey: ["metas", vars.metaId, "lancamentos"] });
+      qc.invalidateQueries({ queryKey: ["metas", vars.metaId, "comentarios"] });
+      qc.invalidateQueries({ queryKey: ["metas", "comentarios-varias"] });
       qc.invalidateQueries({ queryKey: ["planos"] });
     },
   });
