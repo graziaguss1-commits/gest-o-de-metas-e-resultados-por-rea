@@ -54,3 +54,68 @@ export function resumoNaoExecutados(
     .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
   return { total: perdidos.length, semMotivo, porMotivo };
 }
+
+const AJUSTE_POR_MOTIVO: Record<MotivoId, string> = {
+  demanda_equipe: "Proteger o bloco com a fila de pendências da equipe em horário separado.",
+  paciente: "Deixar uma folga depois do bloco para paciente que chega fora de hora.",
+  sem_clareza: "Escrever o primeiro passo de 2 minutos antes de agendar o bloco.",
+  cansaco: "Mover o bloco para a manhã, antes da queda de energia da tarde.",
+  adiei: "Colocar o bloco como primeira tarefa da manhã, com versão mínima definida.",
+  outro: "Revisar o motivo registrado e ajustar o horário ou o tamanho do bloco.",
+};
+
+/**
+ * Leitura honesta da semana passada: só entram blocos de tarefas escolhidas
+ * no planejamento daquela semana. Rotina recorrente, compromisso fixo e
+ * ação avulsa fora do planejamento não viram falta. Sem planejamento salvo
+ * ou sem bloco agendado das ações escolhidas, o resultado é vazio e a tela
+ * mostra esse estado, sem inventar número.
+ */
+export function resumoPlanejadosSemana(
+  blocos: (BlocoComOrigem & { titulo?: string })[],
+  motivos: Map<string, MotivoId>,
+  agora: Date,
+  acoesPlanejadas: string[] | null | undefined,
+) {
+  const escolhidas = new Set(acoesPlanejadas ?? []);
+  const planejados = blocos.filter(
+    (b) =>
+      b.tipo === "plano" &&
+      !!b.tarefaId &&
+      escolhidas.has(b.tarefaId) &&
+      (fimDoBloco(b).getTime() <= agora.getTime() || b.concluido),
+  );
+  const executados = planejados.filter((b) => b.concluido).length;
+  const perdidos = planejados.filter((b) => !b.concluido);
+  const contagem = new Map<MotivoId, number>();
+  perdidos.forEach((b) => {
+    const ref = referenciaBloco(b);
+    const motivo = ref ? motivos.get(chaveMotivo(ref, b.data)) : undefined;
+    if (motivo) contagem.set(motivo, (contagem.get(motivo) ?? 0) + 1);
+  });
+  const porMotivo = [...contagem.entries()]
+    .map(([motivo, total]) => ({ motivo, label: MOTIVO_LABEL[motivo], total }))
+    .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
+  const titulos = new Map<string, number>();
+  perdidos.forEach((b) => {
+    if (b.titulo) titulos.set(b.titulo, (titulos.get(b.titulo) ?? 0) + 1);
+  });
+  const blocoMaisPerdido = [...titulos.entries()]
+    .map(([titulo, total]) => ({ titulo, total }))
+    .sort((a, b) => b.total - a.total || a.titulo.localeCompare(b.titulo))[0] ?? null;
+  const motivoPrincipal = porMotivo[0] ?? null;
+  return {
+    temPlanejamento: escolhidas.size > 0,
+    planejados: planejados.length,
+    executados,
+    naoExecutados: perdidos.length,
+    percentual: planejados.length ? Math.round((executados / planejados.length) * 100) : null,
+    porMotivo,
+    blocoMaisPerdido,
+    ajuste: motivoPrincipal
+      ? AJUSTE_POR_MOTIVO[motivoPrincipal.motivo]
+      : blocoMaisPerdido
+        ? `Reagendar ${blocoMaisPerdido.titulo} em horário protegido, com primeiro passo de 2 minutos.`
+        : null,
+  };
+}

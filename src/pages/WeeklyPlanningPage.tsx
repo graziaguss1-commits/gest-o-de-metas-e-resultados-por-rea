@@ -697,8 +697,8 @@ export default function WeeklyPlanningPage() {
             </Panel>
             <Panel
               icon={<CircleSlash className="h-5 w-5" />}
-              title="Blocos não executados"
-              subtitle="O que ficou para trás na semana passada e por quê."
+              title="Blocos planejados"
+              subtitle="O que você planejou na semana passada, quanto executou e um ajuste."
             >
               <NaoExecutadosSemana weekStart={weekStart} />
             </Panel>
