@@ -116,6 +116,20 @@
   .urgentes-slider > span { height: 6px; background: rgba(20,20,24,.10); }
   .urgentes-slider > span > span { background: #7A5C4D; }
   .urgentes-slider [role='slider'] { width: 24px !important; height: 24px !important; border: 2px solid #7A5C4D !important; background: #FFFFFF !important; box-shadow: 0 4px 14px rgba(122,92,77,.35); }
+
+  /* Calendario da pagina Hoje, referencia Flora aprovada por ela.
+     Escopo fechado nesta pagina; sem laranja nem coral. */
+  .hoje-premium { --ring: 22 24% 39%; position: relative; isolation: isolate; overflow-x: clip; font-family: 'Manrope', system-ui, sans-serif; color: #1C1C1E; }
+  .hoje-premium::before { content: ''; position: absolute; top: -32px; right: 0; width: min(900px, 100%); height: 500px; z-index: -1; pointer-events: none; background: radial-gradient(900px 500px at 75% -5%, rgba(122,92,77,.07), rgba(247,247,248,0) 70%); }
+  .hoje-title { font-family: 'Fraunces', Georgia, serif; font-weight: 300; letter-spacing: -.01em; }
+  .hoje-mono { font-family: 'JetBrains Mono', monospace; }
+  .hoje-card { border: 1px solid rgba(20,20,24,.09); border-radius: 16px; box-shadow: 0 8px 24px rgba(20,20,30,.07); }
+  .hoje-card-agora { border-color: rgba(122,92,77,.6); box-shadow: 0 8px 24px rgba(20,20,30,.07), 0 0 0 1px rgba(122,92,77,.22); }
+  .hoje-panel { background: #FFFFFF; border: 1px solid rgba(20,20,24,.09); border-radius: 20px; box-shadow: 0 10px 30px rgba(20,20,30,.07); }
+  .hoje-linha { background: linear-gradient(rgba(122,92,77,.55), rgba(122,92,77,.12)); }
+  .hoje-primary { background: linear-gradient(135deg, #8B6B5B, #6D5043); color: #FFFFFF !important; box-shadow: 0 8px 24px rgba(109,80,67,.28); }
+  .hoje-primary:hover { filter: brightness(1.04); }
+  .hoje-primary:disabled { box-shadow: none; }
 }
 
 :where(button.bg-primary, button.bg-primary *, a.bg-primary, a.bg-primary *, .brand-button, .brand-button *) { color: #FFFFFF !important; }
