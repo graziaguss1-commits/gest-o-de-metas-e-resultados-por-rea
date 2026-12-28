@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatProgresso, getMetricType, progressoReal } from "./metas";
+import {
+  extrairAprendizadoFinalizacao,
+  formatProgresso,
+  getMetricType,
+  montarComentarioFinalizacao,
+  percentualAtingido,
+  progressoReal,
+} from "./metas";
 
 describe("medição de metas", () => {
   const meta = {
@@ -40,5 +47,43 @@ describe("leitura simplificada das metas de 2027", () => {
     expect(
       proximoPassoDaMeta({ descricao: null, status: "verde", metric_type: "quantidade", unidade: "itens" }),
     ).toContain("Definir a ação semanal");
+  });
+});
+
+describe("finalizar e ver resultado", () => {
+  it("calcula o percentual atingido no fechamento", () => {
+    expect(percentualAtingido(4439, 4739, false)).toBe(94);
+    expect(percentualAtingido(2, 3, false)).toBe(67);
+    expect(percentualAtingido(0, 15, false)).toBe(0);
+    expect(percentualAtingido(600000, 600000, false)).toBe(100);
+  });
+
+  it("alvo zero não inventa percentual", () => {
+    expect(percentualAtingido(0, 0, false)).toBeNull();
+    expect(percentualAtingido(10, 0, false)).toBeNull();
+  });
+
+  it("meta inversa segue a mesma leitura da barra de progresso", () => {
+    expect(percentualAtingido(0, 10, true)).toBe(100);
+    expect(percentualAtingido(5, 10, true)).toBe(50);
+    expect(percentualAtingido(10, 10, true)).toBe(0);
+  });
+
+  it("guarda e recupera o aprendizado do fechamento mais recente", () => {
+    const comentarios = [
+      { conteudo: "Comentário comum", created_at: "2026-12-01T10:00:00Z" },
+      {
+        conteudo: montarComentarioFinalizacao("Primeiro fechamento."),
+        created_at: "2026-12-20T10:00:00Z",
+      },
+      {
+        conteudo: montarComentarioFinalizacao("  Cobrar indicador toda semana.  "),
+        created_at: "2026-12-28T10:00:00Z",
+      },
+    ];
+    expect(extrairAprendizadoFinalizacao(comentarios)).toBe(
+      "Cobrar indicador toda semana.",
+    );
+    expect(extrairAprendizadoFinalizacao([])).toBeNull();
   });
 });

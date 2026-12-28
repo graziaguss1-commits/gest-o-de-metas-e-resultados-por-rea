@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useArquivarMeta } from "@/hooks/useMetas";
-import { Archive, ChevronDown, History, Plus, Sparkles, Calendar, Pencil } from "lucide-react";
+import { Archive, CheckCircle2, ChevronDown, History, Plus, Sparkles, Calendar, Pencil } from "lucide-react";
 import {
   acaoSemanalDaMeta,
   desvioPercentual,
@@ -31,6 +31,7 @@ type Props = {
   onLancarResultado: (meta: MetaWithResponsavel) => void;
   onVerHistorico: (meta: MetaWithResponsavel) => void;
   onEditar?: (meta: MetaWithResponsavel) => void;
+  onFinalizar?: (meta: MetaWithResponsavel) => void;
 };
 
 function initials(name?: string | null) {
@@ -43,7 +44,7 @@ function initials(name?: string | null) {
     .join("");
 }
 
-export function MetaCard({ meta, defaultOpen, onLancarResultado, onVerHistorico, onEditar }: Props) {
+export function MetaCard({ meta, defaultOpen, onLancarResultado, onVerHistorico, onEditar, onFinalizar }: Props) {
   const arquivar = useArquivarMeta();
   const [open, setOpen] = useState(!!defaultOpen);
   const status = meta.status as Status;
@@ -208,6 +209,12 @@ export function MetaCard({ meta, defaultOpen, onLancarResultado, onVerHistorico,
               <Button size="sm" variant="outline" onClick={() => onEditar(meta)}>
                 <Pencil className="h-4 w-4 mr-1.5" />
                 Editar meta
+              </Button>
+            )}
+            {onFinalizar && (
+              <Button size="sm" variant="outline" onClick={() => onFinalizar(meta)}>
+                <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                Finalizar e ver resultado
               </Button>
             )}
             <Button

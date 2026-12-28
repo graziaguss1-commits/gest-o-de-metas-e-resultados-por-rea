@@ -14,9 +14,23 @@ import { MetaCard } from "@/components/metas/MetaCard";
 import { NovaMetaModal } from "@/components/metas/NovaMetaModal";
 import { LancarResultadoModal } from "@/components/metas/LancarResultadoModal";
 import { HistoricoModal } from "@/components/metas/HistoricoModal";
+import { FinalizarMetaModal } from "@/components/metas/FinalizarMetaModal";
 import { toast } from "sonner";
-import { useArquivarMeta, useMetas, useMetasArquivadas } from "@/hooks/useMetas";
-import { AREAS, ehMeta2027, type MetaWithResponsavel, type Status } from "@/lib/metas";
+import {
+  useArquivarMeta,
+  useComentariosDasMetas,
+  useMetas,
+  useMetasArquivadas,
+} from "@/hooks/useMetas";
+import {
+  AREAS,
+  ehMeta2027,
+  extrairAprendizadoFinalizacao,
+  formatProgresso,
+  percentualAtingido,
+  type MetaWithResponsavel,
+  type Status,
+} from "@/lib/metas";
 import { cn } from "@/lib/utils";
 
 const STATUS_FILTERS: { value: "todas" | Status; label: string }[] = [
@@ -36,6 +50,10 @@ export default function MetasPage() {
   const [lancarOpen, setLancarOpen] = useState(false);
   const [historicoMeta, setHistoricoMeta] = useState<MetaWithResponsavel | null>(null);
   const [editMeta, setEditMeta] = useState<MetaWithResponsavel | null>(null);
+  const [finalizarMeta, setFinalizarMeta] = useState<MetaWithResponsavel | null>(null);
+  const { data: comentariosArquivadas = [] } = useComentariosDasMetas(
+    (arquivadas ?? []).map((m) => m.id),
+  );
 
   const [filtroArea, setFiltroArea] = useState<string>("todas");
   // Padrão 2027 quando essas metas existem. As antigas continuam a um
@@ -219,6 +237,7 @@ export default function MetasPage() {
                   setEditMeta(m);
                   setNovaOpen(true);
                 }}
+                onFinalizar={(m) => setFinalizarMeta(m)}
               />
                 ))}
               </section>
@@ -235,7 +254,7 @@ export default function MetasPage() {
               onClick={() => setVerArquivadas((v) => !v)}
             >
               <span className="text-sm font-semibold">
-                Arquivadas ({arquivadas!.length})
+                Finalizadas e arquivadas ({arquivadas!.length})
               </span>
               <span className="text-xs text-muted-foreground">
                 {verArquivadas ? "ocultar" : "mostrar"}
@@ -243,17 +262,35 @@ export default function MetasPage() {
             </button>
             {verArquivadas && (
               <div className="mt-3 space-y-2">
-                {arquivadas!.map((meta) => (
+                {arquivadas!.map((meta) => {
+                  const percentual = percentualAtingido(
+                    meta.valor_atual,
+                    meta.valor_alvo,
+                    meta.is_inverse,
+                  );
+                  const aprendizado = extrairAprendizadoFinalizacao(
+                    comentariosArquivadas.filter((c) => c.meta_id === meta.id),
+                  );
+                  return (
                   <div
                     key={meta.id}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold">{meta.nome}</div>
                       <div className="text-[11px] text-muted-foreground">
-                        {meta.area} · arquivada em{" "}
+                        {meta.area} · finalizada ou arquivada em{" "}
                         {new Date(meta.arquivada_em!).toLocaleDateString("pt-BR")}
                       </div>
+                      <div className="mt-1 text-xs">
+                        Resultado final: <strong>{formatProgresso(meta)}</strong>
+                        {percentual !== null && <> · {percentual}% do alvo</>}
+                      </div>
+                      {aprendizado && (
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          O que ficou: {aprendizado}
+                        </div>
+                      )}
                     </div>
                     <Button
                       size="sm"
@@ -263,19 +300,20 @@ export default function MetasPage() {
                         arquivar.mutate(
                           { id: meta.id, arquivar: false },
                           {
-                            onSuccess: () => toast.success("Meta de volta ao painel."),
+                            onSuccess: () => toast.success("Meta reaberta e de volta ao painel."),
                             onError: (e) =>
                               toast.error(
-                                e instanceof Error ? e.message : "Não foi possível desarquivar.",
+                                e instanceof Error ? e.message : "Não foi possível reabrir.",
                               ),
                           },
                         )
                       }
                     >
-                      Desarquivar
+                      Reabrir
                     </Button>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -297,6 +335,11 @@ export default function MetasPage() {
           if (!v) setLancarMetaId(undefined);
         }}
         metaId={lancarMetaId}
+      />
+      <FinalizarMetaModal
+        open={!!finalizarMeta}
+        onOpenChange={(v) => !v && setFinalizarMeta(null)}
+        meta={finalizarMeta}
       />
       <HistoricoModal
         open={!!historicoMeta}
