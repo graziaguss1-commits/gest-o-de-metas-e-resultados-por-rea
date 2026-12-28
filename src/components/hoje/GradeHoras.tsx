@@ -172,11 +172,14 @@ export function GradeHoras({
         const cores = coresDoBloco(bloco.area, Boolean(bloco.concluido));
         const pintar = !doGoogle && !perdido;
 
+        const ehFila = Boolean(bloco.filaItens);
         const estilo = {
           top: topo,
           left: esquerda,
           width: largura,
-          ...(aberto ? { minHeight: alturaBloco } : { height: alturaBloco }),
+          // Fila cresce para caber a lista numerada, ancorada no horario
+          // da janela. Fechada na altura da janela, a lista cortaria.
+          ...(aberto || ehFila ? { minHeight: alturaBloco } : { height: alturaBloco }),
           ...(doGoogle ? { backgroundImage: HACHURA } : {}),
           ...(pintar
             ? {
@@ -189,7 +192,7 @@ export function GradeHoras({
 
         const classes = [
           "absolute rounded-lg border px-2.5 py-1.5 text-left transition-shadow",
-          aberto ? "z-20 shadow-lg" : "z-10 overflow-hidden",
+          aberto || ehFila ? "z-20 shadow-lg" : "z-10 overflow-hidden",
           doGoogle
             ? "border-dashed border-muted-foreground/40 bg-muted/40 text-muted-foreground"
             : perdido
@@ -207,7 +210,8 @@ export function GradeHoras({
           );
         }
 
-        const arrastavel = Boolean(onMover) && !doGoogle;
+        // Fila nao arrasta: mover o bloco moveria so a primeira tarefa.
+        const arrastavel = Boolean(onMover) && !doGoogle && !ehFila;
         const duracao = Math.max(
           PASSO_ARRASTE,
           horarioEmMinutos(bloco.fim) - horarioEmMinutos(bloco.inicio),
@@ -228,7 +232,7 @@ export function GradeHoras({
 
         // Aberto vira container: dentro há botões de verdade, e botão
         // dentro de botão é inválido.
-        if (aberto) {
+        if (aberto || ehFila) {
           return (
             <div
               key={bloco.id}
