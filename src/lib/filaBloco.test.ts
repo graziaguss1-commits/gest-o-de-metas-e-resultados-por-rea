@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { agruparFila, ordenarFila, rotuloJanela, type ItemFila } from "@/lib/filaBloco";
+
+const tarefa = (extra: Partial<ItemFila> & { titulo: string }): ItemFila => ({
+  inicio: "09:00",
+  fim: "09:10",
+  tipo: "plano",
+  ...extra,
+});
+
+describe("agruparFila", () => {
+  it("agrupa tarefas da mesma ancora com janela pela soma das duracoes", () => {
+    const grupos = agruparFila([
+      tarefa({ titulo: "Video", ordem: 1 }),
+      tarefa({ titulo: "Orcamentos", ordem: 2, fim: "09:20" }),
+      tarefa({ titulo: "Pagamentos", ordem: 3 }),
+    ]);
+    expect(grupos).toHaveLength(1);
+    expect(grupos[0].agrupado).toBe(true);
+    expect(grupos[0].fimJanela).toBe("09:40");
+    expect(grupos[0].itens.map((i) => i.titulo)).toEqual(["Video", "Orcamentos", "Pagamentos"]);
+  });
+
+  it("compromisso fixo nao entra na fila e mantem horario proprio", () => {
+    const grupos = agruparFila([
+      tarefa({ titulo: "A", ordem: 1 }),
+      tarefa({ titulo: "B", ordem: 2 }),
+      { titulo: "Reuniao", inicio: "09:00", fim: "10:00", tipo: "compromisso" },
+    ]);
+    const fixo = grupos.find((g) => g.itens[0].titulo === "Reuniao");
+    expect(fixo?.agrupado).toBe(false);
+    expect(fixo?.fimJanela).toBe("10:00");
+    expect(grupos.find((g) => g.agrupado)?.itens).toHaveLength(2);
+  });
+
+  it("tarefa sozinha na ancora nao vira fila", () => {
+    const grupos = agruparFila([tarefa({ titulo: "Solo" })]);
+    expect(grupos[0].agrupado).toBe(false);
+  });
+});
+
+describe("ordenarFila", () => {
+  it("ordem definida ganha, impacto e esforco desempatam", () => {
+    const ordenados = ordenarFila([
+      tarefa({ titulo: "Sem ordem impacto baixo", impacto: 3, esforco: 2 }),
+      tarefa({ titulo: "Sem ordem impacto alto esforco alto", impacto: 9, esforco: 8 }),
+      tarefa({ titulo: "Sem ordem impacto alto esforco baixo", impacto: 9, esforco: 2 }),
+      tarefa({ titulo: "Primeira da fila", ordem: 1, impacto: 1 }),
+    ]);
+    expect(ordenados.map((i) => i.titulo)).toEqual([
+      "Primeira da fila",
+      "Sem ordem impacto alto esforco baixo",
+      "Sem ordem impacto alto esforco alto",
+      "Sem ordem impacto baixo",
+    ]);
+  });
+});
+
+describe("rotuloJanela", () => {
+  it("mostra a janela sem minuto a minuto", () => {
+    expect(rotuloJanela("09:00", "10:00")).toBe("Bloco das 9h às 10h");
+    expect(rotuloJanela("14:00", "14:45")).toBe("Bloco das 14h às 14h45");
+  });
+});
