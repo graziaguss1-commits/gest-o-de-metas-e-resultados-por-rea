@@ -16,18 +16,27 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { usePlanos } from "@/hooks/usePlanos";
+import {
+  useExecucoes,
+  usePlanos,
+  useRegistrarExecucao,
+  useToggleTarefa,
+} from "@/hooks/usePlanos";
 import {
   actionQuadrant,
   actionScore,
   useActions,
+  useToggleAction,
   type ActionItem,
 } from "@/hooks/useActions";
 import {
   useAgendamentos,
   useMaterializarRecorrencias,
 } from "@/hooks/useAgendamentos";
-import { useCompromissos } from "@/hooks/useCompromissos";
+import {
+  useCompromissos,
+  useConcluirOcorrencia,
+} from "@/hooks/useCompromissos";
 import { useGoogleBusyBlocks } from "@/hooks/useGoogleCalendar";
 import { sincronizarGoogleAgora } from "@/lib/googleSync";
 import { useAppSettings } from "@/hooks/useAppSettings";
@@ -44,6 +53,7 @@ import { CapacidadeSemana } from "@/components/planos/CapacidadeSemana";
 import {
   FilaSemanaPanel,
   GradeSemana,
+  type BlocoGradeSemana,
   ProgressoPorMeta,
   RevisarSemanaPassada,
   SeloPrioridadeMaxima,
@@ -65,6 +75,7 @@ import {
   type Agendamento,
 } from "@/lib/agenda";
 import type { Tarefa } from "@/lib/metas";
+import { getFrequencia, quantidadePorExecucao } from "@/lib/execucao";
 import { toast } from "sonner";
 
 import { capacidadePlanejavel } from "@/lib/capacidade";
@@ -171,6 +182,11 @@ export default function WeeklyPlanningPage() {
   const { data: settings } = useAppSettings();
   const { user } = useAuth();
   const materializar = useMaterializarRecorrencias();
+  const { data: execucoes = [] } = useExecucoes();
+  const registrarExecucao = useRegistrarExecucao();
+  const toggleTarefa = useToggleTarefa();
+  const toggleAction = useToggleAction();
+  const concluirOcorrencia = useConcluirOcorrencia();
   const gerarPlanejamento = useGerarPlanejamentoClaude();
   const aplicarPlanejamento = useAplicarPlanejamentoClaude();
 
@@ -408,15 +424,49 @@ export default function WeeklyPlanningPage() {
       selecionada_como: state.acoesIds.includes(task.id) ? "complementar" : null,
     }));
 
-  const taskLabelById = new Map(tasks.map((task) => [task.id, task.descricao]));
-  const busyBlocks = [
-    ...agendamentos.map((block) => ({
-      data: block.data,
-      inicio: hhmm(block.hora_inicio),
-      fim: horaFim(hhmm(block.hora_inicio), block.duracao_minutos),
-      titulo: taskLabelById.get(block.tarefa_id) ?? "Ação agendada",
-      tipo: "acao" as const,
-    })),
+  const tarefaGradePorId = new Map(
+    (planos ?? []).flatMap((plano) =>
+      plano.tarefas.map((task) => [
+        task.id,
+        {
+          descricao: task.descricao,
+          plano: plano.titulo,
+          ordem: task.ordem,
+          impacto: task.impacto,
+          esforco: task.esforco,
+          concluida: task.concluida,
+          frequencia: getFrequencia(task),
+          quantidade: quantidadePorExecucao(task),
+        },
+      ]),
+    ),
+  );
+  const execucaoPorAgendamento = new Set(
+    execucoes
+      .filter((execucao) => execucao.agendamento_id)
+      .map((execucao) => execucao.agendamento_id as string),
+  );
+  const busyBlocks: BlocoGradeSemana[] = [
+    ...agendamentos.map((block) => {
+      const task = tarefaGradePorId.get(block.tarefa_id);
+      const concluido = execucaoPorAgendamento.has(block.id);
+      return {
+        id: block.id,
+        data: block.data,
+        inicio: hhmm(block.hora_inicio),
+        fim: horaFim(hhmm(block.hora_inicio), block.duracao_minutos),
+        titulo: task?.descricao ?? "Ação agendada",
+        tipo: "acao" as const,
+        origem: "plano" as const,
+        plano: task?.plano ?? null,
+        ordem: task?.ordem,
+        impacto: task?.impacto,
+        esforco: task?.esforco,
+        duracaoMinutos: block.duracao_minutos,
+        concluido,
+        podeConcluir: !concluido,
+      };
+    }),
     ...(actions ?? [])
       .filter(
         (action) =>
@@ -427,28 +477,89 @@ export default function WeeklyPlanningPage() {
           action.data_agendada <= weekEndISO,
       )
       .map((action) => ({
+        id: action.id,
         data: action.data_agendada!,
         inicio: hhmm(action.hora_inicio),
         fim: horaFim(hhmm(action.hora_inicio), action.duracao_minutos!),
         titulo: action.descricao,
         tipo: "acao" as const,
+        origem: "avulsa" as const,
+        plano: "Ação avulsa",
+        impacto: action.impacto,
+        esforco: action.esforco,
+        duracaoMinutos: action.duracao_minutos!,
+        concluido: action.concluida,
+        podeConcluir: true,
       })),
     ...compromissos.map((commitment) => ({
+      id: commitment.id,
       data: commitment.data,
       inicio: hhmm(commitment.hora_inicio),
       fim: hhmm(commitment.hora_fim),
       titulo: commitment.titulo,
       tipo: "compromisso" as const,
+      origem: "compromisso" as const,
+      duracaoMinutos:
+        horarioEmMinutos(hhmm(commitment.hora_fim)) -
+        horarioEmMinutos(hhmm(commitment.hora_inicio)),
+      concluido: commitment.concluido,
+      podeConcluir: commitment.recorrencia === "nenhuma",
     })),
     // Privacidade: do Google só importamos o intervalo ocupado, sem títulos.
     ...googleBusy.map((block) => ({
+      id: block.id,
       data: block.data,
       inicio: hhmm(block.hora_inicio),
       fim: hhmm(block.hora_fim),
       titulo: "Ocupado no Google",
       tipo: "compromisso" as const,
+      origem: "google" as const,
+      concluido: false,
+      podeConcluir: false,
     })),
   ];
+
+  /** Concluir pelo painel da grade, reaproveitando as ações existentes. */
+  const concluirItemGrade = async (item: BlocoGradeSemana) => {
+    try {
+      if (item.origem === "plano") {
+        const block = agendamentos.find((b) => b.id === item.id);
+        const task = block ? tarefaGradePorId.get(block.tarefa_id) : undefined;
+        if (!block || !task || item.concluido) return;
+        await registrarExecucao.mutateAsync({
+          tarefaId: block.tarefa_id,
+          agendamentoId: block.id,
+          quantidade: task.quantidade,
+          data: block.data,
+        });
+        if (task.frequencia === "unica" && !task.concluida) {
+          await toggleTarefa.mutateAsync({
+            id: block.tarefa_id,
+            concluida: true,
+          });
+        }
+        toast.success("Execução registrada.");
+      } else if (item.origem === "avulsa") {
+        await toggleAction.mutateAsync({
+          id: item.id,
+          concluida: !item.concluido,
+        });
+      } else if (item.origem === "compromisso") {
+        const commitment = compromissos.find((c) => c.id === item.id);
+        if (!commitment) return;
+        await concluirOcorrencia.mutateAsync({
+          compromisso: commitment,
+          concluido: !item.concluido,
+        });
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível concluir este item.",
+      );
+    }
+  };
 
   // Estado da semana para o topo e para a fila: horas ja ocupadas na agenda
   // contra a capacidade planejavel (70% da configurada, por dia).
@@ -1136,7 +1247,11 @@ export default function WeeklyPlanningPage() {
                 title="Grade da semana"
                 subtitle="Bloco por cima no dia e no horário dele, sem cobrir o vizinho. Dia sem bloco aparece livre."
               >
-                <GradeSemana dias={weekDays} blocos={busyBlocks} />
+                <GradeSemana
+                  dias={weekDays}
+                  blocos={busyBlocks}
+                  onConcluirItem={(item) => void concluirItemGrade(item)}
+                />
               </Panel>
               <FilaSemanaPanel
                 tarefas={selectedTasks}

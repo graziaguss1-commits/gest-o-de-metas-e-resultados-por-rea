@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { Check, Loader2, MoreHorizontal } from "lucide-react";
 import type { Agendamento } from "@/lib/agenda";
 import type { Compromisso } from "@/hooks/useCompromissos";
@@ -8,6 +8,11 @@ import { formatDuracao, hhmm, horaFim } from "@/lib/agenda";
 import { TaskTimerButton } from "@/components/calendar/TaskTimerButton";
 import type { GoogleBusyBlock } from "@/hooks/useGoogleCalendar";
 import { agruparFila, rotuloJanela } from "@/lib/filaBloco";
+import {
+  PainelBloco,
+  type BlocoSelecionado,
+  type ItemPainelBloco,
+} from "@/components/calendar/PainelBloco";
 
 const START = 6;
 const END = 22;
@@ -99,7 +104,10 @@ type Props = {
   acoesAvulsas: ActionItem[];
   compromissos: Compromisso[];
   googleBusy?: GoogleBusyBlock[];
-  taskById: Map<string, Tarefa & { area?: string; meta?: string | null }>;
+  taskById: Map<
+    string,
+    Tarefa & { area?: string; meta?: string | null; plano?: string }
+  >;
   completedActionIds: Set<string>;
   realMinutesByActionId: Map<string, number | null>;
   completingActionId: string | null;
@@ -167,8 +175,171 @@ export function HourlyCalendarGrid({
     onOpen();
   };
 
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const alternarSelecionado = (chave: string) =>
+    setSelecionado((atual) => (atual === chave ? null : chave));
+
+  /** Blocos clicáveis da grade, para o painel lateral de detalhe. */
+  const blocosPainel = useMemo<BlocoSelecionado[]>(() => {
+    const blocos: BlocoSelecionado[] = [];
+    days.forEach((day) => {
+      const data = iso(day);
+      const itens = [
+        ...agendamentos
+          .filter((item) => item.data === data)
+          .flatMap((item) => {
+            const task = taskById.get(item.tarefa_id);
+            if (!task) return [];
+            const inicio = hhmm(item.hora_inicio);
+            return [
+              {
+                kind: "plano" as const,
+                id: item.id,
+                inicio,
+                fim: horaFim(inicio, item.duracao_minutos),
+                tipo: "plano" as const,
+                ordem: task.ordem,
+                impacto: task.impacto,
+                esforco: task.esforco,
+                titulo: task.descricao,
+                plano: task.plano,
+                duracao: item.duracao_minutos,
+                concluido: completedActionIds.has(item.id),
+              },
+            ];
+          }),
+        ...acoesAvulsas
+          .filter(
+            (item) =>
+              item.data_agendada === data &&
+              item.hora_inicio &&
+              item.duracao_minutos,
+          )
+          .map((item) => {
+            const inicio = hhmm(item.hora_inicio as string);
+            return {
+              kind: "avulsa" as const,
+              id: item.id,
+              inicio,
+              fim: horaFim(inicio, item.duracao_minutos as number),
+              tipo: "avulsa" as const,
+              ordem: null,
+              impacto: item.impacto,
+              esforco: item.esforco,
+              titulo: item.descricao,
+              plano: "Ação avulsa",
+              duracao: item.duracao_minutos as number,
+              concluido: item.concluida,
+            };
+          }),
+      ];
+      agruparFila(itens).forEach((grupo) => {
+        const soma = grupo.itens.reduce((total, item) => total + item.duracao, 0);
+        const planos = [
+          ...new Set(grupo.itens.map((item) => item.plano).filter(Boolean)),
+        ];
+        blocos.push({
+          chave: grupo.agrupado
+            ? `fila:${data}@${grupo.inicio}`
+            : `${grupo.itens[0].kind}:${grupo.itens[0].id}`,
+          data,
+          inicio: grupo.inicio,
+          fim: grupo.fimJanela,
+          titulo:
+            grupo.itens.length === 1
+              ? grupo.itens[0].titulo
+              : planos.length === 1
+                ? (planos[0] as string)
+                : rotuloJanela(grupo.inicio, grupo.fimJanela),
+          aviso:
+            grupo.itens.length > 1 && soma > 60
+              ? `São ${grupo.itens.length} tarefas somando ${formatDuracao(soma)} neste bloco.`
+              : null,
+          itens: grupo.itens.map((item) => ({
+            id: `${item.kind}:${item.id}`,
+            titulo: item.titulo,
+            concluido: item.concluido,
+            podeConcluir: item.kind === "avulsa" || !item.concluido,
+            pendente:
+              completingActionId === item.id || timerPendingId === item.id,
+          })),
+        });
+      });
+      compromissos
+        .filter((item) => item.data === data)
+        .forEach((item) =>
+          blocos.push({
+            chave: `compromisso:${item.id}`,
+            data,
+            inicio: hhmm(item.hora_inicio),
+            fim: hhmm(item.hora_fim),
+            titulo: item.titulo,
+            aviso: null,
+            itens: [
+              {
+                id: `compromisso:${item.id}`,
+                titulo: item.titulo,
+                concluido: item.concluido,
+                podeConcluir: item.recorrencia === "nenhuma",
+              },
+            ],
+          }),
+        );
+      googleBusy
+        .filter((item) => item.data === data)
+        .forEach((item) =>
+          blocos.push({
+            chave: `google:${item.id}`,
+            data,
+            inicio: hhmm(item.hora_inicio),
+            fim: hhmm(item.hora_fim),
+            titulo: "Ocupado no Google",
+            aviso: null,
+            itens: [
+              {
+                id: `google:${item.id}`,
+                titulo: "Horário reservado no Google Agenda",
+                concluido: false,
+                podeConcluir: false,
+              },
+            ],
+          }),
+        );
+    });
+    return blocos;
+  }, [
+    days,
+    agendamentos,
+    acoesAvulsas,
+    compromissos,
+    googleBusy,
+    taskById,
+    completedActionIds,
+    completingActionId,
+    timerPendingId,
+  ]);
+  const blocoSelecionado =
+    blocosPainel.find((bloco) => bloco.chave === selecionado) ?? null;
+
+  const concluirItemPainel = (item: ItemPainelBloco) => {
+    const [kind, id] = item.id.split(/:(.+)/);
+    if (kind === "plano") onMarkActionDone(id);
+    else if (kind === "avulsa") onToggleStandaloneAction(id, !item.concluido);
+    else if (kind === "compromisso") {
+      const compromisso = compromissos.find((c) => c.id === id);
+      if (compromisso) onToggleCommitment(compromisso, !item.concluido);
+    }
+  };
+  const abrirItemPainel = (item: ItemPainelBloco) => {
+    const [kind, id] = item.id.split(/:(.+)/);
+    if (kind === "plano") onOpenAction(id);
+    else if (kind === "avulsa") onOpenStandaloneAction(id);
+    else if (kind === "compromisso") onOpenCommitment(id);
+  };
+
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
+    <>
+    <div className="calendario-grid overflow-x-auto">
       {/* Um dia só não precisa de largura mínima: herdar os 760px de três
           dias criaria rolagem horizontal numa coluna que cabe na tela. */}
       <div
@@ -180,32 +351,32 @@ export function HourlyCalendarGrid({
               : "min-w-[1050px]"
         }`}
         style={{
-          gridTemplateColumns: `64px repeat(${days.length}, minmax(${
+          gridTemplateColumns: `56px repeat(${days.length}, minmax(${
             days.length === 1 ? "0" : days.length <= 3 ? "220px" : "135px"
           }, 1fr))`,
         }}
       >
-        <div className="sticky left-0 z-20 border-b border-r bg-card" />
+        <div className="sticky left-0 z-20 h-16 border-b border-[rgba(20,20,24,0.09)] bg-white" />
         {days.map((day) => (
           <button
             key={iso(day)}
             onClick={() => onOpenDay(iso(day))}
-            className="border-b border-r bg-card p-2 text-center hover:bg-muted"
+            className="flex h-16 flex-col items-center justify-center border-b border-l border-[rgba(20,20,24,0.09)] bg-white p-2 text-center hover:bg-[#F7ECE5]"
           >
-            <div className="text-[10px] font-bold uppercase text-muted-foreground">
+            <div className="calendario-mono text-[10px] uppercase tracking-[0.14em] text-[#66666D]">
               {day.toLocaleDateString("pt-BR", { weekday: "short" })}
             </div>
-            <div className="font-display text-xl font-semibold">
+            <div className="calendario-day text-[20px] leading-tight">
               {day.getDate()}
             </div>
           </button>
         ))}
 
-        <div className="sticky left-0 z-20 border-r bg-card">
+        <div className="sticky left-0 z-20 bg-white">
           {slots.map((minutes) => (
             <div
               key={minutes}
-              className="border-b pr-2 pt-1 text-right text-[10px] text-muted-foreground"
+              className="calendario-mono pr-2 text-right text-[11px] text-[#55555C]"
               style={{ height: SLOT_HEIGHT }}
             >
               {minutes % 60 === 0 ? time(minutes) : ""}
@@ -286,7 +457,7 @@ export function HourlyCalendarGrid({
           return (
             <div
               key={data}
-              className="relative border-r"
+              className="relative border-l border-[rgba(20,20,24,0.09)]"
               style={{ height: slots.length * SLOT_HEIGHT }}
             >
               {slots.map((minutes) => (
@@ -294,7 +465,7 @@ export function HourlyCalendarGrid({
                   key={minutes}
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={(event) => drop(event, data, time(minutes))}
-                  className="border-b border-dashed hover:bg-[var(--brand-accent-soft)]"
+                  className="border-t border-[rgba(20,20,24,0.06)] hover:bg-[#F7ECE5]/60"
                   style={{ height: SLOT_HEIGHT }}
                 />
               ))}
@@ -302,12 +473,16 @@ export function HourlyCalendarGrid({
 
               {filasGrade.map((grupo) => {
                 const layout = layouts.get(`fila:${grupo.inicio}`)!;
+                const chave = `fila:${data}@${grupo.inicio}`;
+                const ativo = selecionado === chave;
+                const blocoPainel = blocosPainel.find((b) => b.chave === chave);
+                const feitas = blocoPainel?.itens.filter((i) => i.concluido).length ?? 0;
                 return (
-                  <div key={`fila-${grupo.inicio}`} className="absolute z-10 overflow-hidden rounded-lg border border-[var(--brand-primary)]/30 bg-card shadow-sm" style={estiloDoLayout(layout)}>
-                    <div className="flex items-baseline justify-between gap-2 border-b bg-[var(--brand-primary-soft)] px-2 py-1">
-                      <span className="truncate text-[10px] font-bold text-[var(--brand-primary)]">{rotuloJanela(grupo.inicio, grupo.fimJanela)}</span>
-                      <span className="shrink-0 text-[9px] text-muted-foreground">fila por prioridade</span>
-                    </div>
+                  <div key={`fila-${grupo.inicio}`} className={`calendario-event absolute z-10 overflow-hidden border ${ativo ? "border-transparent bg-[#7A5C4D] text-white shadow-[0_8px_20px_rgba(20,20,30,0.25)]" : "border-[rgba(20,20,24,0.08)] bg-[#EEF0F4]"}`} style={estiloDoLayout(layout)}>
+                    <button type="button" aria-pressed={ativo} onClick={() => alternarSelecionado(chave)} className={`flex w-full items-baseline justify-between gap-2 border-b px-2 py-1 text-left ${ativo ? "border-white/20 bg-white/10" : "border-[rgba(20,20,24,0.08)] bg-white/60"}`}>
+                      <span className={`truncate text-[11px] font-bold ${ativo ? "text-white" : "text-[#1C1C1E]"}`}>{blocoPainel?.titulo ?? rotuloJanela(grupo.inicio, grupo.fimJanela)}</span>
+                      <span className={`shrink-0 text-[9px] ${ativo ? "text-[#F7ECE5]" : "text-[#66666D]"}`}>{feitas} de {grupo.itens.length} feitas</span>
+                    </button>
                     <ol>
                       {grupo.itens.map((item, indice) => {
                         const agendamento = item.kind === "plano" ? tasks.find((t) => t.id === item.id) : undefined;
@@ -316,14 +491,14 @@ export function HourlyCalendarGrid({
                         const abrir = () => (item.kind === "plano" ? onOpenAction(item.id) : onOpenStandaloneAction(item.id));
                         return (
                           <li key={`${item.kind}-${item.id}`} className="flex items-center gap-1.5 border-b border-border/50 px-2 last:border-b-0" style={{ height: 30 }}>
-                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary-soft)] text-[9px] font-bold text-[var(--brand-primary)]">{indice + 1}</span>
-                            <button type="button" className={`min-w-0 flex-1 truncate text-left text-[11px] font-semibold ${concluido ? "line-through opacity-70" : ""}`} title={item.titulo} onClick={abrir}>{item.titulo}</button>
+                            <span className="calendario-mono flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#F3E9E1] text-[9px] font-bold text-[#76574A]">{indice + 1}</span>
+                            <button type="button" className={`min-w-0 flex-1 truncate text-left text-[11px] font-semibold ${concluido ? "line-through opacity-70" : ""}`} title={item.titulo} onClick={() => setSelecionado(chave)}>{item.titulo}</button>
                             {agendamento && !concluido && (
                               <TaskTimerButton agendamento={agendamento} pending={timerPendingId === item.id || completingActionId === item.id} className="h-5 w-5 shrink-0 justify-center px-0" onToggle={onToggleTimer} />
                             )}
                             <button type="button" aria-label={concluido ? "Concluído" : "Marcar como feito"} title={concluido ? "Concluído" : "Marcar como feito"} disabled={concluido || completingActionId === item.id}
                               onClick={() => (item.kind === "plano" ? onMarkActionDone(item.id) : onToggleStandaloneAction(item.id, !avulsa?.concluida))}
-                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border bg-card/90 hover:border-[var(--color-green)]">
+                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[rgba(20,20,24,0.30)] bg-white/90 hover:border-[#7A5C4D]">
                               {completingActionId === item.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
                             </button>
                             <button type="button" aria-label="Mais opções" title="Mais opções" onClick={abrir} className="shrink-0 text-muted-foreground">
@@ -360,15 +535,17 @@ export function HourlyCalendarGrid({
                     draggable
                     role="button"
                     tabIndex={0}
-                    onClick={() => onOpenAction(item.id)}
+                    onClick={() => alternarSelecionado(`plano:${item.id}`)}
                     onKeyDown={(event) =>
-                      openWithKeyboard(event, () => onOpenAction(item.id))
+                      openWithKeyboard(event, () =>
+                        alternarSelecionado(`plano:${item.id}`),
+                      )
                     }
                     onDragStart={(event) =>
                       drag(event, { kind: "acao", id: item.id })
                     }
                     key={item.id}
-                    className={`absolute z-10 cursor-pointer overflow-hidden rounded-lg border shadow-sm active:cursor-grabbing ${compacto ? "px-1.5 py-1" : "p-2"} ${completed ? "border-[var(--color-green)]/40 bg-[var(--color-green-bg)]" : "border-[var(--brand-primary)]/30 bg-[var(--brand-primary-soft)]"} ${paddingAcoes}`}
+                    className={`calendario-event absolute z-10 cursor-pointer overflow-hidden border border-[rgba(20,20,24,0.08)] active:cursor-grabbing ${compacto ? "px-1.5 py-1" : "px-2.5 py-2"} ${selecionado === `plano:${item.id}` ? "border-transparent bg-[#7A5C4D] text-white shadow-[0_8px_20px_rgba(20,20,30,0.25)]" : completed ? "bg-[#F7ECE5] opacity-75" : "bg-[#EEF0F4]"} ${paddingAcoes}`}
                     style={estiloDoLayout(layout)}
                     title={`${inicio}–${fim} · ${task.descricao}. Clique para editar ou excluir; arraste para reagendar.`}
                   >
@@ -407,7 +584,7 @@ export function HourlyCalendarGrid({
                           onMarkActionDone(item.id);
                         }}
                         onKeyDown={(event) => event.stopPropagation()}
-                        className={`flex items-center justify-center gap-1 rounded-full border text-[9px] font-semibold ${mostrarTextoAcoes ? "h-6 px-1.5" : "h-5 w-5 px-0"} ${completed ? "border-[var(--color-green)]/40 bg-white/70 text-[var(--color-green)]" : "border-border bg-card/90 text-foreground hover:border-[var(--color-green)]"}`}
+                        className={`flex items-center justify-center gap-1 rounded-full border text-[9px] font-semibold ${mostrarTextoAcoes ? "h-6 px-1.5" : "h-5 w-5 px-0"} ${completed ? "border-[#7A5C4D] bg-[#7A5C4D] text-white" : "border-[rgba(20,20,24,0.30)] bg-white/90 text-[#1C1C1E] hover:border-[#7A5C4D]"}`}
                       >
                         {completing ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -431,7 +608,7 @@ export function HourlyCalendarGrid({
                     />
                     {compacto ? (
                       <div className="flex h-full min-w-0 items-center gap-1.5 leading-none">
-                        <span className="shrink-0 text-[9px] font-bold text-[var(--brand-primary)]">
+                        <span className="shrink-0 calendario-mono text-[9px] font-bold text-[#76574A]">
                           {inicio}
                         </span>
                         <span
@@ -442,13 +619,16 @@ export function HourlyCalendarGrid({
                       </div>
                     ) : (
                       <>
-                        <div className="text-[10px] font-bold text-[var(--brand-primary)]">
+                        <div className="calendario-mono text-[11px] text-[#76574A]">
                           {inicio}–{fim}
                         </div>
                         <div
                           className={`line-clamp-2 text-xs font-semibold ${completed ? "line-through opacity-70" : ""}`}
                         >
                           {task.descricao}
+                        </div>
+                        <div className="text-[10px] opacity-80">
+                          {completed ? 1 : 0} de 1 feita
                         </div>
                       </>
                     )}
@@ -470,17 +650,17 @@ export function HourlyCalendarGrid({
                     draggable
                     role="button"
                     tabIndex={0}
-                    onClick={() => onOpenStandaloneAction(action.id)}
+                    onClick={() => alternarSelecionado(`avulsa:${action.id}`)}
                     onKeyDown={(event) =>
                       openWithKeyboard(event, () =>
-                        onOpenStandaloneAction(action.id),
+                        alternarSelecionado(`avulsa:${action.id}`),
                       )
                     }
                     onDragStart={(event) =>
                       drag(event, { kind: "acao-avulsa", id: action.id })
                     }
                     key={action.id}
-                    className={`absolute z-10 cursor-pointer overflow-hidden rounded-lg border border-[var(--color-green)]/35 bg-[var(--color-green-bg)] shadow-sm active:cursor-grabbing ${compacto ? "px-1.5 py-1" : "p-2"} ${mostrarTextoAcoes ? "pr-24" : "pr-12"} ${action.concluida ? "opacity-60" : ""}`}
+                    className={`calendario-event absolute z-10 cursor-pointer overflow-hidden border border-[rgba(20,20,24,0.08)] active:cursor-grabbing ${compacto ? "px-1.5 py-1" : "px-2.5 py-2"} ${mostrarTextoAcoes ? "pr-24" : "pr-12"} ${selecionado === `avulsa:${action.id}` ? "border-transparent bg-[#7A5C4D] text-white shadow-[0_8px_20px_rgba(20,20,30,0.25)]" : "bg-[#EEF0F4]"} ${action.concluida && selecionado !== `avulsa:${action.id}` ? "opacity-60" : ""}`}
                     style={estiloDoLayout(layout)}
                     title={`${inicio}–${fim} · ${action.descricao}. Clique para editar ou excluir; arraste para reagendar.`}
                   >
@@ -498,7 +678,7 @@ export function HourlyCalendarGrid({
                         onToggleStandaloneAction(action.id, !action.concluida);
                       }}
                       onKeyDown={(event) => event.stopPropagation()}
-                      className={`absolute right-6 flex items-center justify-center gap-1 rounded-full border border-[var(--color-green)]/40 bg-card/90 text-[9px] font-semibold text-[var(--color-green)] ${compacto ? "top-1/2 h-5 w-5 -translate-y-1/2 px-0" : "top-1 h-6 px-1.5"}`}
+                      className={`absolute right-6 flex items-center justify-center gap-1 rounded-full border border-[rgba(20,20,24,0.30)] bg-white/90 text-[9px] font-semibold text-[#4A342A] ${compacto ? "top-1/2 h-5 w-5 -translate-y-1/2 px-0" : "top-1 h-6 px-1.5"}`}
                     >
                       <Check className="h-3 w-3" />
                       {mostrarTextoAcoes && (
@@ -510,7 +690,7 @@ export function HourlyCalendarGrid({
                     />
                     {compacto ? (
                       <div className="flex h-full min-w-0 items-center gap-1.5 leading-none">
-                        <span className="shrink-0 text-[9px] font-bold text-[var(--color-green)]">
+                        <span className="shrink-0 calendario-mono text-[9px] font-bold text-[#4A342A]">
                           {inicio}
                         </span>
                         <span
@@ -521,7 +701,7 @@ export function HourlyCalendarGrid({
                       </div>
                     ) : (
                       <>
-                        <div className="text-[10px] font-bold text-[var(--color-green)]">
+                        <div className="calendario-mono text-[11px] text-[#4A342A]">
                           {inicio}–{fim}
                         </div>
                         <div
@@ -529,8 +709,8 @@ export function HourlyCalendarGrid({
                         >
                           {action.descricao}
                         </div>
-                        <div className="text-[9px] uppercase text-muted-foreground">
-                          Prioridade avulsa
+                        <div className="text-[10px] opacity-80">
+                          {action.concluida ? 1 : 0} de 1 feita
                         </div>
                       </>
                     )}
@@ -556,17 +736,19 @@ export function HourlyCalendarGrid({
                     draggable
                     role="button"
                     tabIndex={0}
-                    onClick={() => onOpenCommitment(commitment.id)}
+                    onClick={() =>
+                      alternarSelecionado(`compromisso:${commitment.id}`)
+                    }
                     onKeyDown={(event) =>
                       openWithKeyboard(event, () =>
-                        onOpenCommitment(commitment.id),
+                        alternarSelecionado(`compromisso:${commitment.id}`),
                       )
                     }
                     onDragStart={(event) =>
                       drag(event, { kind: "compromisso", id: commitment.id })
                     }
                     key={commitment.id}
-                    className={`absolute z-10 cursor-pointer overflow-hidden rounded-lg border border-[var(--brand-accent)]/40 bg-[var(--brand-accent-soft)] shadow-sm active:cursor-grabbing ${compacto ? "px-1.5 py-1" : "p-2"} ${mostrarTextoAcoes ? "pr-24" : commitment.recorrencia === "nenhuma" ? "pr-12" : "pr-6"} ${commitment.concluido ? "opacity-60" : ""}`}
+                    className={`calendario-event absolute z-10 cursor-pointer overflow-hidden border border-[rgba(20,20,24,0.08)] active:cursor-grabbing ${compacto ? "px-1.5 py-1" : "px-2.5 py-2"} ${mostrarTextoAcoes ? "pr-24" : commitment.recorrencia === "nenhuma" ? "pr-12" : "pr-6"} ${selecionado === `compromisso:${commitment.id}` ? "border-transparent bg-[#7A5C4D] text-white shadow-[0_8px_20px_rgba(20,20,30,0.25)]" : "bg-[#F3E9E1]"} ${commitment.concluido && selecionado !== `compromisso:${commitment.id}` ? "opacity-60" : ""}`}
                     style={estiloDoLayout(layout)}
                     title={`${inicio}–${fim} · ${commitment.titulo}. Clique para editar ou excluir; arraste para reagendar.`}
                   >
@@ -592,7 +774,7 @@ export function HourlyCalendarGrid({
                           );
                         }}
                         onKeyDown={(event) => event.stopPropagation()}
-                        className={`absolute right-6 flex items-center justify-center gap-1 rounded-full border border-[var(--brand-accent)]/40 bg-card/90 text-[9px] font-semibold text-[var(--brand-accent)] ${compacto ? "top-1/2 h-5 w-5 -translate-y-1/2 px-0" : "top-1 h-6 px-1.5"}`}
+                        className={`absolute right-6 flex items-center justify-center gap-1 rounded-full border border-[rgba(20,20,24,0.30)] bg-white/90 text-[9px] font-semibold text-[#76574A] ${compacto ? "top-1/2 h-5 w-5 -translate-y-1/2 px-0" : "top-1 h-6 px-1.5"}`}
                       >
                         <Check className="h-3 w-3" />
                         {mostrarTextoAcoes && (
@@ -607,7 +789,7 @@ export function HourlyCalendarGrid({
                     />
                     {compacto ? (
                       <div className="flex h-full min-w-0 items-center gap-1.5 leading-none">
-                        <span className="shrink-0 text-[9px] font-bold text-[var(--brand-accent)]">
+                        <span className="shrink-0 calendario-mono text-[9px] font-bold text-[#76574A]">
                           {inicio}
                         </span>
                         <span
@@ -618,7 +800,7 @@ export function HourlyCalendarGrid({
                       </div>
                     ) : (
                       <>
-                        <div className="text-[10px] font-bold text-[var(--brand-accent)]">
+                        <div className="calendario-mono text-[11px] text-[#76574A]">
                           {inicio}–{fim}
                         </div>
                         <div
@@ -626,7 +808,8 @@ export function HourlyCalendarGrid({
                         >
                           {commitment.titulo}
                         </div>
-                        <div className="text-[9px] uppercase text-muted-foreground">
+                        <div className="text-[10px] opacity-80">
+                          {commitment.concluido ? 1 : 0} de 1 feita ·{" "}
                           {commitment.area}
                         </div>
                       </>
@@ -642,12 +825,20 @@ export function HourlyCalendarGrid({
                 return (
                   <div
                     key={block.id}
-                    aria-hidden="true"
-                    className="absolute z-[5] overflow-hidden rounded-lg border border-dashed border-muted-foreground/30 bg-muted/50 px-1.5 py-1"
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selecionado === `google:${block.id}`}
+                    onClick={() => alternarSelecionado(`google:${block.id}`)}
+                    onKeyDown={(event) =>
+                      openWithKeyboard(event, () =>
+                        alternarSelecionado(`google:${block.id}`),
+                      )
+                    }
+                    className={`calendario-event absolute z-[5] cursor-pointer overflow-hidden border border-dashed px-1.5 py-1 ${selecionado === `google:${block.id}` ? "border-transparent bg-[#7A5C4D] text-white" : "border-[rgba(20,20,24,0.25)] bg-[#F7F7F8]/80"}`}
                     style={estiloDoLayout(layout)}
                     title={`${inicio}–${fim} · Ocupado no Google Agenda (horário reservado)`}
                   >
-                    <div className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <div className="calendario-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
                       {inicio}–{fim} · Google
                     </div>
                   </div>
@@ -657,11 +848,18 @@ export function HourlyCalendarGrid({
           );
         })}
       </div>
-      <div className="border-t p-2 text-center text-[10px] text-muted-foreground">
+      <div className="border-t border-[rgba(20,20,24,0.09)] p-3 text-center text-[11px] text-[#66666D]">
         Inicie o cronômetro ao começar, pause quando necessário e finalize para
         registrar o tempo real. Também é possível arrastar o bloco para outro
         horário.
       </div>
     </div>
+    <PainelBloco
+      bloco={blocoSelecionado}
+      onFechar={() => setSelecionado(null)}
+      onConcluirItem={concluirItemPainel}
+      onAbrirItem={abrirItemPainel}
+    />
+    </>
   );
 }

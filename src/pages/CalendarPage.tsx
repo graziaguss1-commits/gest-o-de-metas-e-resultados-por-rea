@@ -448,14 +448,14 @@ export default function CalendarPage() {
 
   return (
     <AppShell>
-      <div className="performance-page space-y-6">
+      <div className="performance-page calendario-premium space-y-5">
         <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="eyebrow mb-2">AGENDA E EXECUÇÃO</div>
-            <h1 className="font-display text-3xl font-semibold">
+            <div className="calendario-mono mb-2 text-[11px] uppercase tracking-[0.14em] text-[#4A4A50]">Calendário</div>
+            <h1 className="calendario-title text-[42px] leading-none sm:text-[48px]">
               Meu calendário estratégico
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-2 text-[13px] text-[#66666D]">
               Somente suas ações, pendências e compromissos aparecem nesta
               agenda.
             </p>
@@ -463,6 +463,7 @@ export default function CalendarPage() {
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
+              className="min-h-11 rounded-[12px] border-[rgba(20,20,24,0.16)] bg-white font-bold text-[#1C1C1E] hover:bg-[#F7ECE5]"
               onClick={() => {
                 setCompromissoData(iso(new Date()));
                 setCompromissoOpen(true);
@@ -471,7 +472,7 @@ export default function CalendarPage() {
               <BriefcaseBusiness className="mr-2 h-4 w-4" />
               Novo compromisso
             </Button>
-            <Button onClick={() => setNovoOpen(true)} className="brand-button">
+            <Button onClick={() => setNovoOpen(true)} className="calendario-primary min-h-11 rounded-[12px] font-bold">
               <Plus className="mr-2 h-4 w-4" />
               Novo plano
             </Button>
@@ -508,19 +509,19 @@ export default function CalendarPage() {
           />
         </section>
 
-        <section className="performance-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <section className="calendario-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            <div className="calendario-mono text-[11px] uppercase tracking-[0.14em] text-[#55555C]">
               {calendarSpan === 1
                 ? "Dia selecionado"
                 : calendarSpan === 3
                   ? "Período selecionado"
                   : "Semana selecionada"}
             </div>
-            <div className="mt-1 font-display text-lg font-semibold capitalize">
+            <div className="calendario-title mt-1 text-[24px] leading-tight capitalize">
               {periodLabel}
             </div>
-            <div className="text-xs text-muted-foreground">
+            <div className="mt-1 text-[12px] text-[#66666D]">
               Capacidade diária configurada: {formatTotalHoras(capacidade)}
             </div>
           </div>
@@ -528,12 +529,15 @@ export default function CalendarPage() {
             <Button
               size="icon"
               variant="outline"
+              aria-label="Período anterior"
+              className="h-11 w-11 rounded-[12px] border-[rgba(20,20,24,0.16)] bg-white hover:bg-[#F7ECE5]"
               onClick={() => setAnchor(addDays(anchor, -calendarSpan))}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button
               variant="outline"
+              className="min-h-11 rounded-[12px] border-[rgba(20,20,24,0.16)] bg-white font-bold hover:bg-[#F7ECE5]"
               onClick={() => setAnchor(dateFromParam(null))}
             >
               Hoje
@@ -541,6 +545,8 @@ export default function CalendarPage() {
             <Button
               size="icon"
               variant="outline"
+              aria-label="Próximo período"
+              className="h-11 w-11 rounded-[12px] border-[rgba(20,20,24,0.16)] bg-white hover:bg-[#F7ECE5]"
               onClick={() => setAnchor(addDays(anchor, calendarSpan))}
             >
               <ChevronRight className="h-4 w-4" />
@@ -548,25 +554,34 @@ export default function CalendarPage() {
           </div>
         </section>
 
-        <div className="flex flex-wrap justify-end gap-2">
-          <div className="mr-2 flex gap-2 border-r pr-4">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="calendario-segmented" role="group" aria-label="Período do calendário">
             <Button
               size="sm"
-              variant={calendarSpan === 1 ? "default" : "outline"}
+              variant="ghost"
+              data-active={calendarSpan === 1}
+              aria-pressed={calendarSpan === 1}
+              className="px-5 font-bold"
               onClick={() => setCalendarSpan(1)}
             >
               Dia
             </Button>
             <Button
               size="sm"
-              variant={calendarSpan === 3 ? "default" : "outline"}
+              variant="ghost"
+              data-active={calendarSpan === 3}
+              aria-pressed={calendarSpan === 3}
+              className="px-5 font-bold"
               onClick={() => setCalendarSpan(3)}
             >
               3 dias
             </Button>
             <Button
               size="sm"
-              variant={calendarSpan === 7 ? "default" : "outline"}
+              variant="ghost"
+              data-active={calendarSpan === 7}
+              aria-pressed={calendarSpan === 7}
+              className="px-5 font-bold"
               onClick={() => {
                 setCalendarSpan(7);
                 setAnchor(startOfWeek(anchor));
@@ -575,20 +590,28 @@ export default function CalendarPage() {
               Semana
             </Button>
           </div>
+          <div className="calendario-segmented" role="group" aria-label="Formato do calendário">
           <Button
             size="sm"
-            variant={calendarView === "horas" ? "default" : "outline"}
+            variant="ghost"
+            data-active={calendarView === "horas"}
+            aria-pressed={calendarView === "horas"}
+            className="px-5 font-bold"
             onClick={() => setCalendarView("horas")}
           >
             Por horário
           </Button>
           <Button
             size="sm"
-            variant={calendarView === "compacto" ? "default" : "outline"}
+            variant="ghost"
+            data-active={calendarView === "compacto"}
+            aria-pressed={calendarView === "compacto"}
+            className="px-5 font-bold"
             onClick={() => setCalendarView("compacto")}
           >
             Compacto
           </Button>
+          </div>
         </div>
 
         {calendarView === "horas" && (
@@ -659,7 +682,7 @@ export default function CalendarPage() {
         )}
 
         <div
-          className={`performance-card overflow-hidden ${calendarView === "compacto" ? "" : "hidden"}`}
+          className={`calendario-card overflow-hidden ${calendarView === "compacto" ? "" : "hidden"}`}
         >
           {isLoading || actionsLoading ? (
             <Skeleton className="h-[440px] w-full" />
@@ -712,30 +735,30 @@ export default function CalendarPage() {
                 return (
                   <div
                     key={dia}
-                    className={`min-h-[430px] p-3 ${today ? "bg-[var(--brand-accent-soft)]/40" : ""}`}
+                    className={`min-h-[430px] p-3 ${today ? "bg-[#F7ECE5]/70" : ""}`}
                   >
                     <div className="mb-3 flex items-center justify-between">
                       <div>
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                        <div className="calendario-mono text-[10px] uppercase tracking-[0.14em] text-[#66666D]">
                           {day
                             .toLocaleDateString("pt-BR", { weekday: "short" })
                             .replace(".", "")}
                         </div>
                         <div
-                          className={`font-display text-2xl font-semibold ${today ? "text-[var(--brand-accent)]" : ""}`}
+                          className={`calendario-title text-[24px] leading-tight ${today ? "text-[#76574A]" : ""}`}
                         >
                           {day.getDate()}
                         </div>
                       </div>
                       {today && (
-                        <span className="rounded-full bg-[var(--brand-accent)] px-2 py-0.5 text-[9px] font-bold uppercase text-white">
+                        <span className="calendario-mono rounded-full bg-[#7A5C4D] px-2 py-0.5 text-[9px] uppercase text-white">
                           Hoje
                         </span>
                       )}
                     </div>
 
                     <div
-                      className={`mb-3 rounded-lg px-2 py-1.5 text-[10px] ${cap.sobrecarga ? "bg-[var(--color-red-bg,rgba(239,68,68,0.12))] text-[var(--color-red)]" : "bg-muted text-muted-foreground"}`}
+                      className={`mb-3 rounded-[10px] px-2 py-1.5 text-[11px] ${cap.sobrecarga ? "calendario-alert" : "bg-[#F7F7F8] text-[#66666D]"}`}
                     >
                       <div className="font-semibold">
                         {formatTotalHoras(cap.planejado)} planejadas
@@ -757,7 +780,7 @@ export default function CalendarPage() {
                               setCompromissoData(dia);
                               setCompromissoOpen(true);
                             }}
-                            className="w-full rounded-xl border border-dashed p-3 text-center text-[11px] text-muted-foreground hover:border-[var(--brand-accent)]"
+                            className="min-h-11 w-full rounded-[10px] border border-dashed border-[rgba(20,20,24,0.20)] p-3 text-center text-[11px] text-[#66666D] hover:border-[#7A5C4D] hover:bg-[#F7ECE5]"
                           >
                             Adicionar compromisso
                           </button>
@@ -765,9 +788,9 @@ export default function CalendarPage() {
                       {compromissosDia.map((c) => (
                         <div
                           key={c.id}
-                          className={`rounded-xl border-l-4 border-l-[var(--brand-accent)] bg-card p-2.5 ${c.concluido ? "opacity-60" : ""}`}
+                          className={`rounded-[10px] border border-[rgba(20,20,24,0.08)] bg-[#F3E9E1] p-2.5 ${c.concluido ? "opacity-60" : ""}`}
                         >
-                          <div className="text-[11px] font-bold tabular-nums text-[var(--brand-accent)]">
+                          <div className="calendario-mono text-[11px] text-[#76574A]">
                             {hhmm(c.hora_inicio)}–{hhmm(c.hora_fim)}
                           </div>
                           <div
@@ -775,7 +798,7 @@ export default function CalendarPage() {
                           >
                             {c.titulo}
                           </div>
-                          <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                          <div className="mt-1 calendario-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
                             {c.area} · compromisso
                           </div>
                           <div className="mt-2 flex gap-1">
@@ -811,9 +834,9 @@ export default function CalendarPage() {
                       {avulsasDia.map((action) => (
                         <div
                           key={action.id}
-                          className={`rounded-xl border-l-4 border-l-[var(--color-green)] bg-card p-2.5 ${action.concluida ? "opacity-60" : ""}`}
+                          className={`rounded-[10px] border border-[rgba(20,20,24,0.08)] bg-[#EEF0F4] p-2.5 ${action.concluida ? "opacity-60" : ""}`}
                         >
-                          <div className="text-[11px] font-bold tabular-nums text-[var(--color-green)]">
+                          <div className="calendario-mono text-[11px] text-[#4A342A]">
                             {action.hora_inicio?.slice(0, 5)}–
                             {horaFim(
                               action.hora_inicio?.slice(0, 5) ?? "09:00",
@@ -825,7 +848,7 @@ export default function CalendarPage() {
                           >
                             {action.descricao}
                           </div>
-                          <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                          <div className="mt-1 calendario-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
                             {action.area} · prioridade avulsa
                           </div>
                           <div className="mt-2 flex gap-1">
@@ -873,9 +896,9 @@ export default function CalendarPage() {
                         return (
                           <div
                             key={bloco.id}
-                            className={`rounded-xl border bg-card p-2.5 ${concluido ? "border-[var(--color-green)]/40 bg-[var(--color-green-bg)]" : ""}`}
+                            className={`rounded-[10px] border border-[rgba(20,20,24,0.08)] bg-[#EEF0F4] p-2.5 ${concluido ? "bg-[#F7ECE5] opacity-75" : ""}`}
                           >
-                            <div className="text-[11px] font-bold tabular-nums text-[var(--brand-primary)]">
+                            <div className="calendario-mono text-[11px] text-[#76574A]">
                               {hhmm(bloco.hora_inicio)}–
                               {horaFim(
                                 hhmm(bloco.hora_inicio),
@@ -887,7 +910,7 @@ export default function CalendarPage() {
                             >
                               {task.descricao}
                             </div>
-                            <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                            <div className="mt-1 calendario-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
                               {task.area}
                               {task.meta ? ` · ${task.meta}` : ""}
                             </div>
@@ -972,7 +995,7 @@ export default function CalendarPage() {
                       {semHora.map((task) => (
                         <div
                           key={task.id}
-                          className={`rounded-xl border border-dashed p-2.5 ${task.concluida ? "bg-muted/50 opacity-65" : "bg-card"}`}
+                          className={`rounded-[10px] border border-dashed border-[rgba(20,20,24,0.20)] p-2.5 ${task.concluida ? "bg-[#F7F7F8] opacity-65" : "bg-white"}`}
                         >
                           <div className="flex items-start gap-2">
                             <Checkbox
@@ -991,7 +1014,7 @@ export default function CalendarPage() {
                               >
                                 {task.descricao}
                               </div>
-                              <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                              <div className="mt-1 calendario-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
                                 Prazo · {task.area}
                               </div>
                             </div>
@@ -1019,8 +1042,8 @@ export default function CalendarPage() {
 
         {(availableToSchedule.length > 0 ||
           standaloneToSchedule.length > 0) && (
-          <section className="performance-card p-4">
-            <h2 className="font-display text-lg font-semibold">
+          <section className="calendario-card p-5">
+            <h2 className="calendario-title text-[24px] leading-tight">
               Pendências para agendar nesta semana
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -1033,7 +1056,7 @@ export default function CalendarPage() {
                 return (
                   <div
                     key={t.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border p-3"
+                    className="calendario-card-soft flex items-center justify-between gap-2 p-3"
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium">
@@ -1045,7 +1068,7 @@ export default function CalendarPage() {
                           ? `${t.duracao_minutos} min por execução`
                           : "sem duração estimada"}
                       </div>
-                      <div className="mt-1 text-[11px] font-semibold text-[var(--brand-primary)]">
+                      <div className="mt-1 text-[11px] font-semibold text-[#76574A]">
                         {progresso.agendadas} de {progresso.necessarias}{" "}
                         agendadas · faltam {progresso.faltam}
                       </div>
@@ -1069,7 +1092,7 @@ export default function CalendarPage() {
               {standaloneToSchedule.slice(0, 8).map((action) => (
                 <div
                   key={action.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border p-3"
+                  className="calendario-card-soft flex items-center justify-between gap-2 p-3"
                 >
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium">
@@ -1097,7 +1120,7 @@ export default function CalendarPage() {
           <section>
             <TaskList
               title="Ações atrasadas"
-              icon={<CircleAlert className="h-4 w-4 text-[var(--color-red)]" />}
+              icon={<CircleAlert className="h-4 w-4 text-[#76574A]" />}
               tasks={overdue}
               onToggle={(id, value) => toggle.mutate({ id, concluida: value })}
               onAgendar={(task) => setAgendar({ tarefa: task, data: iso(new Date()) })}
@@ -1164,19 +1187,14 @@ function CalendarMetric({
   value: string;
   tone: "primary" | "red" | "accent";
 }) {
-  const color =
-    tone === "red"
-      ? "var(--color-red)"
-      : tone === "accent"
-        ? "var(--brand-accent)"
-        : "var(--brand-primary)";
+  const color = tone === "red" ? "#76574A" : "#4A342A";
   return (
-    <div className="performance-card p-4">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+    <div className="calendario-card-soft p-4">
+      <div className="calendario-mono text-[10px] uppercase tracking-[0.14em] text-[#66666D]">
         {label}
       </div>
       <div
-        className="font-display mt-1 text-3xl font-semibold"
+        className="calendario-mono mt-1 text-[26px] leading-tight"
         style={{ color }}
       >
         {value}
@@ -1201,10 +1219,10 @@ function TaskList({
   const mostradas = tasks.slice(0, 6);
   const restantes = tasks.length - mostradas.length;
   return (
-    <div className="performance-card p-4">
+    <div className="calendario-card p-5">
       <div className="mb-3 flex items-center gap-2">
         <span>{icon}</span>
-        <h2 className="font-display text-lg font-semibold">{title}</h2>
+        <h2 className="calendario-title text-[24px] leading-tight">{title}</h2>
       </div>
       <div className="divide-y">
         {mostradas.map((task) => (

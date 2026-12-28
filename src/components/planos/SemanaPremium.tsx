@@ -1,11 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, Star, Target } from "lucide-react";
 import { useAgendaPeriodo } from "@/hooks/useAgendaDoDia";
 import { useMetas } from "@/hooks/useMetas";
 import { useMotivosBloco } from "@/hooks/useMotivosBloco";
 import { usePlanejamentoSemanal } from "@/hooks/usePlanejamentoSemanal";
-import { formatTotalHoras } from "@/lib/agenda";
+import { formatTotalHoras, horarioEmMinutos } from "@/lib/agenda";
+import { ordenarFila } from "@/lib/filaBloco";
+import {
+  PainelBloco,
+  type BlocoSelecionado,
+  type ItemPainelBloco,
+} from "@/components/calendar/PainelBloco";
 import { ordenarFilaSemana } from "@/lib/fase2";
 import { isoLocal } from "@/lib/hoje";
 import { formatProgresso, percentualAtingido } from "@/lib/metas";
@@ -127,11 +133,21 @@ export function FilaSemanaPanel({
 }
 
 export type BlocoGradeSemana = {
+  id: string;
   data: string;
   inicio: string;
   fim: string;
   titulo: string;
   tipo: "acao" | "compromisso";
+  /** Origem para concluir pelo painel, sem banco novo. */
+  origem?: "plano" | "avulsa" | "compromisso" | "google";
+  plano?: string | null;
+  ordem?: number | null;
+  impacto?: number | null;
+  esforco?: number | null;
+  duracaoMinutos?: number;
+  concluido?: boolean;
+  podeConcluir?: boolean;
 };
 
 const NOMES_DIAS = [
@@ -144,24 +160,97 @@ const NOMES_DIAS = [
   "Domingo",
 ];
 
+type GrupoGradeSemana = {
+  chave: string;
+  data: string;
+  inicio: string;
+  fim: string;
+  titulo: string;
+  aviso: string | null;
+  itens: BlocoGradeSemana[];
+};
+
+const comoHora = (minutos: number) =>
+  `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
+
 /**
  * Grade da semana: um dia por coluna, bloco por cima no seu dia e horário,
- * empilhado na ordem do relógio para nunca cobrir o vizinho. Dia sem bloco
- * aparece Livre tracejado. No celular os dias empilham, sem rolagem lateral.
+ * empilhado na ordem do relógio para nunca cobrir o vizinho. Tarefas na
+ * mesma âncora viram um bloco só, com nome e contagem. Clicar abre o
+ * detalhe no painel lateral, sem sair da tela. Dia sem bloco aparece
+ * Livre tracejado. No celular os dias empilham, sem rolagem lateral.
  */
 export function GradeSemana({
   dias,
   blocos,
+  onConcluirItem,
 }: {
   dias: Date[];
   blocos: BlocoGradeSemana[];
+  onConcluirItem?: (item: BlocoGradeSemana) => void;
 }) {
-  const porDia = useMemo(() => {
-    const mapa = new Map<string, BlocoGradeSemana[]>();
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const gruposPorDia = useMemo(() => {
+    const mapa = new Map<string, GrupoGradeSemana[]>();
+    const porAncora = new Map<string, BlocoGradeSemana[]>();
     blocos.forEach((bloco) => {
-      const lista = mapa.get(bloco.data) ?? [];
-      lista.push(bloco);
-      mapa.set(bloco.data, lista);
+      if (bloco.tipo === "acao") {
+        const chave = `${bloco.data}@${bloco.inicio}`;
+        const lista = porAncora.get(chave) ?? [];
+        lista.push(bloco);
+        porAncora.set(chave, lista);
+      } else {
+        const lista = mapa.get(bloco.data) ?? [];
+        lista.push({
+          chave: `${bloco.origem ?? bloco.tipo}:${bloco.id}`,
+          data: bloco.data,
+          inicio: bloco.inicio,
+          fim: bloco.fim,
+          titulo: bloco.titulo,
+          aviso: null,
+          itens: [bloco],
+        });
+        mapa.set(bloco.data, lista);
+      }
+    });
+    porAncora.forEach((lista) => {
+      const itens = ordenarFila(
+        lista.map((item) => ({ ...item, tipo: "plano" as const })),
+      ) as BlocoGradeSemana[];
+      const primeiro = itens[0];
+      const soma = itens.reduce(
+        (total, item) =>
+          total +
+          (item.duracaoMinutos ??
+            Math.max(1, horarioEmMinutos(item.fim) - horarioEmMinutos(item.inicio))),
+        0,
+      );
+      const fim =
+        itens.length > 1
+          ? comoHora(horarioEmMinutos(primeiro.inicio) + soma)
+          : primeiro.fim;
+      const planos = [...new Set(itens.map((item) => item.plano).filter(Boolean))];
+      const titulo =
+        itens.length === 1
+          ? primeiro.titulo
+          : planos.length === 1
+            ? (planos[0] as string)
+            : `Bloco das ${Number(primeiro.inicio.split(":")[0])}h`;
+      const aviso =
+        itens.length > 1 && soma > 60
+          ? `São ${itens.length} tarefas somando ${formatTotalHoras(soma)} neste bloco.`
+          : null;
+      const grupos = mapa.get(primeiro.data) ?? [];
+      grupos.push({
+        chave: `fila:${primeiro.data}@${primeiro.inicio}`,
+        data: primeiro.data,
+        inicio: primeiro.inicio,
+        fim,
+        titulo,
+        aviso,
+        itens,
+      });
+      mapa.set(primeiro.data, grupos);
     });
     mapa.forEach((lista) =>
       lista.sort(
@@ -172,53 +261,121 @@ export function GradeSemana({
     return mapa;
   }, [blocos]);
 
+  const grupoSelecionado = useMemo(() => {
+    for (const grupos of gruposPorDia.values()) {
+      const achado = grupos.find((grupo) => grupo.chave === selecionado);
+      if (achado) return achado;
+    }
+    return null;
+  }, [gruposPorDia, selecionado]);
+
+  const painel: BlocoSelecionado | null = grupoSelecionado
+    ? {
+        chave: grupoSelecionado.chave,
+        data: grupoSelecionado.data,
+        inicio: grupoSelecionado.inicio,
+        fim: grupoSelecionado.fim,
+        titulo: grupoSelecionado.titulo,
+        aviso: grupoSelecionado.aviso,
+        itens: grupoSelecionado.itens.map((item) => ({
+          id: item.id,
+          titulo: item.titulo,
+          concluido: Boolean(item.concluido),
+          podeConcluir: Boolean(item.podeConcluir),
+        })),
+      }
+    : null;
+
+  const concluir = (item: ItemPainelBloco) => {
+    const original = grupoSelecionado?.itens.find((i) => i.id === item.id);
+    if (original) onConcluirItem?.(original);
+  };
+
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
-      {dias.map((dia, indice) => {
-        const iso = isoLocal(dia);
-        const doDia = porDia.get(iso) ?? [];
-        return (
-          <div key={iso} className="min-w-0">
-            <div className="mb-2 flex items-baseline gap-2 xl:flex-col xl:gap-0">
-              <span className="text-[13px] font-bold">{NOMES_DIAS[indice]}</span>
-              <span className="semana-mono text-[11px] text-[#66666D]">
-                {String(dia.getDate()).padStart(2, "0")}/
-                {String(dia.getMonth() + 1).padStart(2, "0")}
-              </span>
-            </div>
-            {doDia.length === 0 ? (
-              <div className="semana-mono rounded-[12px] border border-dashed border-[rgba(20,20,24,0.18)] px-3 py-4 text-center text-[11px] text-[#66666D]">
-                Livre
+    <>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
+        {dias.map((dia, indice) => {
+          const iso = isoLocal(dia);
+          const doDia = gruposPorDia.get(iso) ?? [];
+          return (
+            <div key={iso} className="min-w-0">
+              <div className="mb-2 flex items-baseline gap-2 xl:flex-col xl:gap-0">
+                <span className="text-[13px] font-bold">{NOMES_DIAS[indice]}</span>
+                <span className="semana-mono text-[11px] text-[#66666D]">
+                  {String(dia.getDate()).padStart(2, "0")}/
+                  {String(dia.getMonth() + 1).padStart(2, "0")}
+                </span>
               </div>
-            ) : (
-              <ol className="space-y-2">
-                {doDia.map((bloco, i) => (
-                  <li
-                    key={`${bloco.data}-${bloco.inicio}-${bloco.titulo}-${i}`}
-                    className="semana-card-soft px-3 py-2.5"
-                  >
-                    <span className="semana-mono block text-[10px] text-[#76574A]">
-                      {bloco.inicio} às {bloco.fim}
-                    </span>
-                    <span className="mt-1 flex items-start gap-1.5 text-[12px] font-semibold leading-snug">
-                      <span
-                        aria-hidden="true"
-                        className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                        style={{
-                          background:
-                            bloco.tipo === "compromisso" ? MARROM_FORTE : MARROM,
-                        }}
-                      />
-                      <span className="min-w-0">{bloco.titulo}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        );
-      })}
-    </div>
+              {doDia.length === 0 ? (
+                <div className="semana-mono rounded-[12px] border border-dashed border-[rgba(20,20,24,0.18)] px-3 py-4 text-center text-[11px] text-[#66666D]">
+                  Livre
+                </div>
+              ) : (
+                <ol className="space-y-2">
+                  {doDia.map((grupo) => {
+                    const ativo = grupo.chave === selecionado;
+                    const feitas = grupo.itens.filter(
+                      (item) => item.concluido,
+                    ).length;
+                    return (
+                      <li key={grupo.chave}>
+                        <button
+                          type="button"
+                          aria-pressed={ativo}
+                          onClick={() =>
+                            setSelecionado(ativo ? null : grupo.chave)
+                          }
+                          className={`w-full rounded-[12px] border px-3 py-2.5 text-left transition ${
+                            ativo
+                              ? "border-transparent bg-[#7A5C4D] text-white shadow-[0_8px_20px_rgba(20,20,30,0.25)]"
+                              : "semana-card-soft hover:border-[rgba(122,92,77,0.55)]"
+                          }`}
+                        >
+                          <span
+                            className={`semana-mono block text-[10px] ${
+                              ativo ? "text-[#F7ECE5]" : "text-[#76574A]"
+                            }`}
+                          >
+                            {grupo.inicio} às {grupo.fim}
+                          </span>
+                          <span className="mt-1 flex items-start gap-1.5 text-[12px] font-semibold leading-snug">
+                            <span
+                              aria-hidden="true"
+                              className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                              style={{
+                                background: ativo
+                                  ? "#F7ECE5"
+                                  : grupo.itens[0].tipo === "compromisso"
+                                    ? MARROM_FORTE
+                                    : MARROM,
+                              }}
+                            />
+                            <span className="min-w-0">{grupo.titulo}</span>
+                          </span>
+                          <span
+                            className={`mt-1 block text-[11px] ${
+                              ativo ? "text-[#F7ECE5]" : "text-[#66666D]"
+                            }`}
+                          >
+                            {feitas} de {grupo.itens.length}{" "}
+                            {grupo.itens.length === 1 ? "feita" : "feitas"}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <PainelBloco
+        bloco={painel}
+        onFechar={() => setSelecionado(null)}
+        onConcluirItem={concluir}
+      />
+    </>
   );
 }
 
