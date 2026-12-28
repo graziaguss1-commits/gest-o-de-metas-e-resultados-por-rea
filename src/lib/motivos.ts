@@ -71,8 +71,10 @@ const AJUSTE_POR_MOTIVO: Record<MotivoId, string> = {
  * ou sem bloco agendado das ações escolhidas, o resultado é vazio e a tela
  * mostra esse estado, sem inventar número.
  */
+export const LIMITE_FICOU_PARA_TRAS = 5;
+
 export function resumoPlanejadosSemana(
-  blocos: (BlocoComOrigem & { titulo?: string })[],
+  blocos: (BlocoComOrigem & { titulo?: string; detalhe?: string; inicio?: string })[],
   motivos: Map<string, MotivoId>,
   agora: Date,
   acoesPlanejadas: string[] | null | undefined,
@@ -104,6 +106,37 @@ export function resumoPlanejadosSemana(
     .map(([titulo, total]) => ({ titulo, total }))
     .sort((a, b) => b.total - a.total || a.titulo.localeCompare(b.titulo))[0] ?? null;
   const motivoPrincipal = porMotivo[0] ?? null;
+  // Lista curta do que ficou para trás, mesma regra do card: só bloco
+  // planejado. Mais relevante primeiro: com motivo registrado, depois a
+  // tarefa que mais se repetiu, depois o mais antigo. Nome real da tarefa;
+  // o genérico só aparece se o nome não existir em lugar nenhum.
+  const repeticoes = new Map<string, number>();
+  perdidos.forEach((b) => {
+    if (b.tarefaId) repeticoes.set(b.tarefaId, (repeticoes.get(b.tarefaId) ?? 0) + 1);
+  });
+  const ficaramParaTras = perdidos
+    .map((b) => {
+      const ref = referenciaBloco(b);
+      const motivo = ref ? motivos.get(chaveMotivo(ref, b.data)) : undefined;
+      const tituloReal = b.titulo && b.titulo !== "Plano de ação" ? b.titulo : null;
+      return {
+        id: b.id,
+        data: b.data,
+        inicio: b.inicio ?? "",
+        titulo: tituloReal ?? b.detalhe ?? "Bloco planejado",
+        motivoLabel: motivo ? MOTIVO_LABEL[motivo] : null,
+        repeticoes: b.tarefaId ? (repeticoes.get(b.tarefaId) ?? 1) : 1,
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(!!b.motivoLabel) - Number(!!a.motivoLabel) ||
+        b.repeticoes - a.repeticoes ||
+        a.data.localeCompare(b.data) ||
+        a.inicio.localeCompare(b.inicio),
+    )
+    .slice(0, LIMITE_FICOU_PARA_TRAS)
+    .map(({ repeticoes: _repeticoes, ...item }) => item);
   return {
     temPlanejamento: escolhidas.size > 0,
     planejados: planejados.length,
@@ -111,6 +144,8 @@ export function resumoPlanejadosSemana(
     naoExecutados: perdidos.length,
     percentual: planejados.length ? Math.round((executados / planejados.length) * 100) : null,
     porMotivo,
+    ficaramParaTras,
+    restantesParaTras: Math.max(0, perdidos.length - ficaramParaTras.length),
     blocoMaisPerdido,
     ajuste: motivoPrincipal
       ? AJUSTE_POR_MOTIVO[motivoPrincipal.motivo]

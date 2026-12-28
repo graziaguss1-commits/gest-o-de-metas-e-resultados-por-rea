@@ -11,7 +11,8 @@ import { useMetas, useTodosLancamentos } from "@/hooks/useMetas";
 import { corDaArea } from "@/lib/coresArea";
 import { getFrequencia, FREQUENCIA_LABEL } from "@/lib/execucao";
 import { cumprimentoAgenda, isoLocal, segundaDaSemana } from "@/lib/hoje";
-import { chaveMotivo, MOTIVO_LABEL, naoExecutado, referenciaBloco } from "@/lib/motivos";
+import { resumoPlanejadosSemana } from "@/lib/motivos";
+import { usePlanejamentoSemanal } from "@/hooks/usePlanejamentoSemanal";
 import { rotuloSemana } from "@/lib/prazos";
 import { aderencia, aderenciaConjunta, janelaAcumulada, movimentoMeta } from "@/lib/resumoSemanal";
 import { proximoAjusteRevisao } from "@/lib/fase2";
@@ -63,6 +64,7 @@ export default function ResumoSemanalPage() {
   const { data: metas = [] } = useMetas();
   const { data: lancamentos = [] } = useTodosLancamentos();
   const { data: motivos } = useMotivosBloco(semana.inicio, semana.fim);
+  const planejamento = usePlanejamentoSemanal(semana.inicio);
 
   const agora = useMemo(
     () => (ehSemanaAtual ? new Date() : new Date(`${domingoISO}T23:59:59`)),
@@ -88,7 +90,31 @@ export default function ResumoSemanalPage() {
       ? null
       : metrica.pct - metricaAnterior.pct;
 
-  const perdidos = daSemana.filter((b) => naoExecutado(b, agora));
+  // Mesma regra do card Blocos planejados: só bloco de tarefa escolhida no
+  // planejamento desta semana. Rotina recorrente e compromisso fixo fora do
+  // planejamento não viram falta nem enchem a lista.
+  const nomePorTarefa = useMemo(() => {
+    const mapa = new Map<string, string>();
+    planos.forEach((plano) =>
+      plano.tarefas.forEach((tarefa) => mapa.set(tarefa.id, tarefa.descricao)),
+    );
+    return mapa;
+  }, [planos]);
+  const resumoPlanejados = useMemo(
+    () =>
+      resumoPlanejadosSemana(
+        daSemana.map((b) =>
+          b.tarefaId && nomePorTarefa.has(b.tarefaId)
+            ? { ...b, titulo: nomePorTarefa.get(b.tarefaId) }
+            : b,
+        ),
+        motivos ?? new Map(),
+        agora,
+        planejamento.data?.acoesIds,
+      ),
+    [daSemana, nomePorTarefa, motivos, agora, planejamento.data],
+  );
+  const perdidos = resumoPlanejados.ficaramParaTras;
 
   /**
    * As rotinas agrupadas pela meta que elas servem.
@@ -201,7 +227,7 @@ export default function ResumoSemanalPage() {
   const rotinaMaisFraca = gruposPorMeta[0]?.rotinas[0]?.descricao ?? null;
   const proximoAjuste = proximoAjusteRevisao({
     cumprimentoPct: metrica.pct,
-    perdidos: perdidos.length,
+    perdidos: resumoPlanejados.naoExecutados,
     metasComMovimento: movimentos.filter((m) => (m.mov.delta ?? 0) !== 0).length,
     rotinaMaisFraca,
   });
@@ -310,10 +336,10 @@ export default function ResumoSemanalPage() {
               Ficou para trás
             </div>
             <div className="font-display text-3xl font-semibold tabular-nums">
-              {carregando ? "—" : perdidos.length}
+              {carregando ? "—" : resumoPlanejados.naoExecutados}
             </div>
             <div className="text-[11px] text-muted-foreground">
-              {perdidos.length === 1 ? "bloco não cumprido" : "blocos não cumpridos"}
+              {resumoPlanejados.naoExecutados === 1 ? "bloco planejado não cumprido" : "blocos planejados não cumpridos"}
             </div>
           </div>
         </section>
@@ -422,20 +448,20 @@ export default function ResumoSemanalPage() {
             <CircleSlash className="h-4 w-4 text-[var(--color-amber)]" />
             <h2 className="text-sm font-semibold">O que ficou para trás</h2>
           </div>
-          {carregando ? (
+          {carregando || planejamento.isLoading ? (
             <Skeleton className="h-16 w-full" />
+          ) : !resumoPlanejados.temPlanejamento || resumoPlanejados.planejados === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">
+              Sem blocos planejados registrados nesta semana.
+            </p>
           ) : perdidos.length === 0 ? (
             <p className="py-4 text-center text-sm text-muted-foreground">
-              Nenhum bloco perdido nesta semana.
+              Nenhum bloco planejado ficou para trás nesta semana.
             </p>
           ) : (
-            <ul className="divide-y">
-              {perdidos.map((bloco) => {
-                const ref = referenciaBloco(bloco);
-                const motivo = ref
-                  ? motivos?.get(chaveMotivo(ref, bloco.data))
-                  : undefined;
-                return (
+            <>
+              <ul className="divide-y">
+                {perdidos.map((bloco) => (
                   <li key={bloco.id} className="flex flex-wrap items-center gap-3 py-2.5">
                     <span className="w-28 shrink-0 text-[11px] font-bold tabular-nums text-muted-foreground">
                       {new Date(`${bloco.data}T12:00:00`).toLocaleDateString("pt-BR", {
@@ -447,19 +473,24 @@ export default function ResumoSemanalPage() {
                     <span className="min-w-0 flex-1 truncate text-sm">
                       {bloco.titulo}
                     </span>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                        motivo
-                          ? "bg-muted text-muted-foreground"
-                          : "bg-[var(--color-amber-bg)] text-[var(--color-amber)]"
-                      }`}
-                    >
-                      {motivo ? MOTIVO_LABEL[motivo] : "sem motivo registrado"}
-                    </span>
+                    {bloco.motivoLabel && (
+                      <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                        {bloco.motivoLabel}
+                      </span>
+                    )}
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+              {resumoPlanejados.restantesParaTras > 0 && (
+                <p className="pt-2 text-[11px] text-muted-foreground">
+                  E mais {resumoPlanejados.restantesParaTras}{" "}
+                  {resumoPlanejados.restantesParaTras === 1
+                    ? "bloco planejado"
+                    : "blocos planejados"}{" "}
+                  para trás nesta semana.
+                </p>
+              )}
+            </>
           )}
         </section>
 
