@@ -145,6 +145,27 @@
   .semana-primary:disabled { box-shadow: none; }
   .semana-switch[data-state='checked'] { background: #7A5C4D !important; }
   .semana-switch[data-state='unchecked'] { background: rgba(20,20,24,.16) !important; }
+
+  /* Calendario estrategico, referencia em grade enviada por ela.
+     Escopo fechado nesta pagina; sem laranja nem coral. */
+  .calendario-premium { --ring: 22 24% 39%; position: relative; isolation: isolate; overflow-x: clip; font-family: 'Manrope', system-ui, sans-serif; color: #1C1C1E; font-size: 14px; }
+  .calendario-premium::before { content: ''; position: absolute; top: -32px; right: 0; width: min(900px, 100%); height: 500px; z-index: -1; pointer-events: none; background: radial-gradient(900px 500px at 75% -5%, rgba(122,92,77,.10), rgba(247,247,248,0) 70%); }
+  .calendario-title { font-family: 'Fraunces', Georgia, serif; font-weight: 300; letter-spacing: -.01em; }
+  .calendario-mono { font-family: 'JetBrains Mono', monospace; }
+  .calendario-card { background: #FFFFFF; border: 1px solid rgba(20,20,24,.09); border-radius: 20px; box-shadow: 0 10px 30px rgba(20,20,30,.07); }
+  .calendario-card-soft { background: #FFFFFF; border: 1px solid rgba(20,20,24,.08); border-radius: 16px; box-shadow: 0 8px 24px rgba(20,20,30,.06); }
+  .calendario-primary { background: linear-gradient(135deg, #8B6B5B, #6D5043); color: #FFFFFF !important; box-shadow: 0 8px 24px rgba(109,80,67,.28); }
+  .calendario-primary:hover { filter: brightness(1.04); }
+  .calendario-primary:disabled { box-shadow: none; }
+  .calendario-segmented { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: #FFFFFF; border: 1px solid rgba(20,20,24,.09); }
+  .calendario-segmented button { min-height: 44px; border-radius: 9px; box-shadow: none; }
+  .calendario-segmented button[data-active='true'] { background: #7A5C4D; color: #FFFFFF; }
+  .calendario-segmented button[data-active='false'] { background: transparent; color: #1C1C1E; }
+  .calendario-segmented button[data-active='false']:hover { background: #F7ECE5; }
+  .calendario-alert { border-radius: 16px; background: #F7ECE5; color: #4A342A; }
+  .calendario-grid { background: #FFFFFF; border: 1px solid rgba(20,20,24,.09); border-radius: 20px; box-shadow: 0 10px 30px rgba(20,20,30,.07); font-family: 'Manrope', system-ui, sans-serif; color: #1C1C1E; }
+  .calendario-grid .calendario-day { font-family: 'Fraunces', Georgia, serif; font-weight: 350; }
+  .calendario-event { border-radius: 10px; box-shadow: none; }
 }
 
 :where(button.bg-primary, button.bg-primary *, a.bg-primary, a.bg-primary *, .brand-button, .brand-button *) { color: #FFFFFF !important; }
