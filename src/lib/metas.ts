@@ -174,6 +174,20 @@ export function percentualAtingido(
   return Math.round(progressoReal(valorFinal, valorAlvo, isInverse) * 100);
 }
 
+export type FaixaAtingimento = "verde" | "ambar" | "vermelho" | "neutro";
+
+/** Faixa visual do fechamento, sem tom de punição. */
+export function faixaAtingimento(percentual: number | null): {
+  faixa: FaixaAtingimento;
+  rotulo: string;
+} {
+  if (percentual === null) return { faixa: "neutro", rotulo: "Sem percentual" };
+  if (percentual >= 100) return { faixa: "verde", rotulo: "Meta atingida" };
+  if (percentual >= 80) return { faixa: "verde", rotulo: "Perto da meta" };
+  if (percentual >= 40) return { faixa: "ambar", rotulo: "Meio caminho" };
+  return { faixa: "vermelho", rotulo: "Começo do caminho" };
+}
+
 /**
  * Marcador do aprendizado gravado ao finalizar.
  *

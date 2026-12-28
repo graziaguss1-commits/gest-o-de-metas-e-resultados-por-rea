@@ -27,6 +27,7 @@ import {
   AREAS,
   ehMeta2027,
   extrairAprendizadoFinalizacao,
+  faixaAtingimento,
   formatProgresso,
   percentualAtingido,
   type MetaWithResponsavel,
@@ -262,7 +263,7 @@ export default function MetasPage() {
               </span>
             </button>
             {verArquivadas && (
-              <div className="mt-3 space-y-2">
+              <div className="mt-4 grid gap-3 lg:grid-cols-2">
                 {arquivadas!.map((meta) => {
                   const percentual = percentualAtingido(
                     meta.valor_atual,
@@ -272,55 +273,98 @@ export default function MetasPage() {
                   const aprendizado = extrairAprendizadoFinalizacao(
                     comentariosArquivadas.filter((c) => c.meta_id === meta.id),
                   );
+                  const { faixa, rotulo } = faixaAtingimento(percentual);
+                  const cores = CORES_FAIXA[faixa];
                   return (
-                  <div
-                    key={meta.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold">{meta.nome}</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {meta.area} · finalizada ou arquivada em{" "}
-                        {new Date(meta.arquivada_em!).toLocaleDateString("pt-BR")}
+                    <article
+                      key={meta.id}
+                      className="min-w-0 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm"
+                      style={{ borderColor: "var(--brand-border)" }}
+                    >
+                      <div className="flex min-w-0 items-start gap-4">
+                        <AnelPercentual percentual={percentual} cor={cores.cor} fundo={cores.fundo} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className="rounded-full px-2.5 py-1 text-[11px] font-bold"
+                              style={{ backgroundColor: cores.fundo, color: cores.cor }}
+                            >
+                              {rotulo}
+                            </span>
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              {meta.area} · {new Date(meta.arquivada_em!).toLocaleDateString("pt-BR")}
+                            </span>
+                          </div>
+                          <h3 className="mt-2 break-words text-base font-bold leading-snug">
+                            {meta.nome}
+                          </h3>
+                          <p className="mt-2 text-sm text-muted-foreground">
+                            Resultado final
+                          </p>
+                          <p className="break-words text-lg font-bold leading-tight">
+                            {formatProgresso(meta)}
+                          </p>
+                          {percentual !== null && (
+                            <div
+                              className="mt-3 h-2 overflow-hidden rounded-full"
+                              style={{ backgroundColor: cores.fundo }}
+                              aria-label={`${percentual}% do alvo`}
+                            >
+                              <div
+                                className="h-full rounded-full transition-all"
+                                style={{
+                                  width: `${Math.min(100, Math.max(0, percentual))}%`,
+                                  backgroundColor: cores.cor,
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <div className="mt-1 text-xs">
-                        Resultado final: <strong>{formatProgresso(meta)}</strong>
-                        {percentual !== null && <> · {percentual}% do alvo</>}
-                      </div>
+
                       {aprendizado && (
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          O que ficou: {aprendizado}
+                        <div
+                          className="mt-4 rounded-xl px-3.5 py-3"
+                          style={{ backgroundColor: "var(--brand-accent-soft)" }}
+                        >
+                          <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                            O que ficou para 2027
+                          </p>
+                          <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed">
+                            {aprendizado}
+                          </p>
                         </div>
                       )}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" asChild>
-                        <Link to={`/planos?meta=${meta.id}`}>
-                          <ListChecks className="h-4 w-4 mr-1.5" />
-                          Ver tarefas
-                        </Link>
-                      </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={arquivar.isPending}
-                      onClick={() =>
-                        arquivar.mutate(
-                          { id: meta.id, arquivar: false },
-                          {
-                            onSuccess: () => toast.success("Meta reaberta e de volta ao painel."),
-                            onError: (e) =>
-                              toast.error(
-                                e instanceof Error ? e.message : "Não foi possível reabrir.",
-                              ),
-                          },
-                        )
-                      }
-                    >
-                      Reabrir
-                    </Button>
-                    </div>
-                  </div>
+
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" asChild className="flex-1 sm:flex-none">
+                          <Link to={`/planos?meta=${meta.id}`}>
+                            <ListChecks className="h-4 w-4 mr-1.5" />
+                            Ver tarefas
+                          </Link>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="flex-1 sm:flex-none"
+                          disabled={arquivar.isPending}
+                          onClick={() =>
+                            arquivar.mutate(
+                              { id: meta.id, arquivar: false },
+                              {
+                                onSuccess: () => toast.success("Meta reaberta e de volta ao painel."),
+                                onError: (e) =>
+                                  toast.error(
+                                    e instanceof Error ? e.message : "Não foi possível reabrir.",
+                                  ),
+                              },
+                            )
+                          }
+                        >
+                          Reabrir meta
+                        </Button>
+                      </div>
+                    </article>
                   );
                 })}
               </div>
@@ -356,6 +400,64 @@ export default function MetasPage() {
         meta={historicoMeta}
       />
     </AppShell>
+  );
+}
+
+
+const CORES_FAIXA = {
+  verde: { cor: "var(--color-green)", fundo: "var(--color-green-bg)" },
+  ambar: { cor: "var(--color-amber)", fundo: "var(--color-amber-bg)" },
+  vermelho: { cor: "var(--color-red)", fundo: "var(--color-red-bg)" },
+  neutro: { cor: "var(--brand-primary)", fundo: "var(--brand-primary-soft)" },
+} as const;
+
+function AnelPercentual({
+  percentual,
+  cor,
+  fundo,
+}: {
+  percentual: number | null;
+  cor: string;
+  fundo: string;
+}) {
+  const raio = 34;
+  const circunferencia = 2 * Math.PI * raio;
+  const preenchido =
+    percentual === null
+      ? 0
+      : (Math.min(100, Math.max(0, percentual)) / 100) * circunferencia;
+  return (
+    <div
+      className="relative h-[88px] w-[88px] shrink-0"
+      role="img"
+      aria-label={
+        percentual === null
+          ? "Sem percentual calculado"
+          : `${percentual}% do alvo atingido`
+      }
+    >
+      <svg viewBox="0 0 88 88" className="h-full w-full -rotate-90">
+        <circle cx="44" cy="44" r={raio} fill="none" stroke={fundo} strokeWidth="9" />
+        <circle
+          cx="44"
+          cy="44"
+          r={raio}
+          fill="none"
+          stroke={cor}
+          strokeWidth="9"
+          strokeLinecap="round"
+          strokeDasharray={`${preenchido} ${circunferencia}`}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-xl font-extrabold leading-none" style={{ color: cor }}>
+          {percentual === null ? "sem %" : `${percentual}%`}
+        </span>
+        <span className="mt-1 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">
+          do alvo
+        </span>
+      </div>
+    </div>
   );
 }
 
