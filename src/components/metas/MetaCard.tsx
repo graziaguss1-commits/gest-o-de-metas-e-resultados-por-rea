@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useArquivarMeta } from "@/hooks/useMetas";
-import { Archive, CheckCircle2, ChevronDown, History, Plus, Sparkles, Calendar, Pencil } from "lucide-react";
+import { Archive, CheckCircle2, ChevronDown, History, ListChecks, Plus, Sparkles, Calendar, Pencil } from "lucide-react";
+import { usePlanos } from "@/hooks/usePlanos";
+import { contagemTarefas, filtrarPlanosDaMeta } from "@/lib/planosMeta";
 import {
   acaoSemanalDaMeta,
   desvioPercentual,
@@ -46,6 +48,9 @@ function initials(name?: string | null) {
 
 export function MetaCard({ meta, defaultOpen, onLancarResultado, onVerHistorico, onEditar, onFinalizar }: Props) {
   const arquivar = useArquivarMeta();
+  // Mesma consulta compartilhada dos outros cards, sem pedido por meta.
+  const { data: planos } = usePlanos();
+  const tarefas = contagemTarefas(filtrarPlanosDaMeta(planos ?? [], meta.id));
   const [open, setOpen] = useState(!!defaultOpen);
   const status = meta.status as Status;
   const projetoPorEtapas = getMetricType(meta) === "projeto";
@@ -133,6 +138,15 @@ export function MetaCard({ meta, defaultOpen, onLancarResultado, onVerHistorico,
         </div>
       </div>
 
+      <div className="border-t px-4 py-2.5">
+        <Button size="sm" variant="outline" asChild>
+          <Link to={`/planos?meta=${meta.id}`}>
+            <ListChecks className="h-4 w-4 mr-1.5" />
+            Ver tarefas ({tarefas.concluidas} de {tarefas.total} concluídas)
+          </Link>
+        </Button>
+      </div>
+
       {open && (
         <div className="px-4 pb-4 pt-0 space-y-4 border-t bg-muted/20">
           <div className="grid md:grid-cols-2 gap-4 pt-4">
@@ -183,7 +197,7 @@ export function MetaCard({ meta, defaultOpen, onLancarResultado, onVerHistorico,
           <div className="flex flex-wrap gap-2">
             {projetoPorEtapas ? (
               <Button size="sm" asChild style={{ backgroundColor: "var(--color-blue)", color: "white" }}>
-                <Link to="/planos">
+                <Link to={`/planos?meta=${meta.id}`}>
                   <Plus className="h-4 w-4 mr-1.5" />
                   Adicionar etapa pelo plano
                 </Link>

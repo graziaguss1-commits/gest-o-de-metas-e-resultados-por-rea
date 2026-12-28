@@ -1,24 +1,64 @@
-import { useState } from "react";
-import { ListChecks, Plus } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ListChecks, Plus, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePlanos } from "@/hooks/usePlanos";
+import { useMetas } from "@/hooks/useMetas";
 import { PlanoCard } from "@/components/planos/PlanoCard";
 import { NovoPlanoModal } from "@/components/planos/NovoPlanoModal";
+import { contagemTarefas, filtrarPlanosDaMeta } from "@/lib/planosMeta";
 
 export default function PlanosPage() {
   const { data: planos, isLoading, isError, refetch } = usePlanos();
+  const { data: metas } = useMetas();
   const [novoOpen, setNovoOpen] = useState(false);
+  const [searchParams] = useSearchParams();
+  const metaId = searchParams.get("meta");
+
+  const visiveis = useMemo(
+    () => filtrarPlanosDaMeta(planos ?? [], metaId),
+    [planos, metaId],
+  );
+  const tarefas = contagemTarefas(visiveis);
+  const nomeMeta = metaId
+    ? (metas?.find((meta) => meta.id === metaId)?.nome ??
+      visiveis[0]?.meta?.nome ??
+      null)
+    : null;
 
   return (
     <AppShell>
       <div className="space-y-5">
+        {metaId && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/metas">
+                <ArrowLeft className="h-4 w-4 mr-1.5" />
+                Voltar para Metas
+              </Link>
+            </Button>
+            <Button size="sm" variant="ghost" asChild>
+              <Link to="/planos">
+                <X className="h-4 w-4 mr-1.5" />
+                Ver todos os planos
+              </Link>
+            </Button>
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-2xl font-bold">Planos de Ação</h1>
+            <h1 className="text-2xl font-bold">
+              {metaId
+                ? `Tarefas da meta${nomeMeta ? `: ${nomeMeta}` : ""}`
+                : "Planos de Ação"}
+            </h1>
             <p className="text-sm text-muted-foreground">
-              {planos?.length ?? 0} {planos?.length === 1 ? "plano" : "planos"} cadastrados
+              {visiveis.length} {visiveis.length === 1 ? "plano" : "planos"} ·{" "}
+              {tarefas.concluidas} de {tarefas.total}{" "}
+              {tarefas.total === 1 ? "tarefa concluída" : "tarefas concluídas"}
             </p>
           </div>
           <Button
@@ -27,7 +67,7 @@ export default function PlanosPage() {
             className="hover:opacity-90"
           >
             <Plus className="h-4 w-4 mr-1.5" />
-            Novo plano
+            {metaId ? "Novo plano desta meta" : "Novo plano"}
           </Button>
         </div>
 
@@ -43,23 +83,40 @@ export default function PlanosPage() {
               Tentar novamente
             </Button>
           </div>
-        ) : !planos || planos.length === 0 ? (
-          <EmptyState onNovo={() => setNovoOpen(true)} />
+        ) : visiveis.length === 0 ? (
+          <EmptyState
+            filtrado={!!metaId}
+            nomeMeta={nomeMeta}
+            onNovo={() => setNovoOpen(true)}
+          />
         ) : (
           <div className="grid md:grid-cols-2 gap-3 items-start">
-            {planos.map((p) => (
+            {visiveis.map((p) => (
               <PlanoCard key={p.id} plano={p} />
             ))}
           </div>
         )}
       </div>
 
-      <NovoPlanoModal open={novoOpen} onOpenChange={setNovoOpen} />
+      <NovoPlanoModal
+        key={metaId ?? "todos"}
+        open={novoOpen}
+        onOpenChange={setNovoOpen}
+        metaInicialId={metaId}
+      />
     </AppShell>
   );
 }
 
-function EmptyState({ onNovo }: { onNovo: () => void }) {
+function EmptyState({
+  filtrado,
+  nomeMeta,
+  onNovo,
+}: {
+  filtrado: boolean;
+  nomeMeta: string | null;
+  onNovo: () => void;
+}) {
   return (
     <div className="metasia-card p-12 flex flex-col items-center text-center space-y-4">
       <div
@@ -68,10 +125,13 @@ function EmptyState({ onNovo }: { onNovo: () => void }) {
       >
         <ListChecks className="h-8 w-8" style={{ color: "var(--color-blue)" }} />
       </div>
-      <h2 className="text-lg font-semibold">Nenhum plano de ação ainda</h2>
+      <h2 className="text-lg font-semibold">
+        {filtrado ? "Esta meta ainda não tem tarefas" : "Nenhum plano de ação ainda"}
+      </h2>
       <p className="text-sm text-muted-foreground max-w-md">
-        Crie planos para organizar entregas vinculadas a metas, ou peça à IA para gerar um
-        plano a partir da análise de uma meta em risco.
+        {filtrado
+          ? `Crie o primeiro plano${nomeMeta ? ` de ${nomeMeta}` : " desta meta"} com as tarefas que fazem a meta andar. Ele já nasce vinculado a ela.`
+          : "Crie planos para organizar entregas vinculadas a metas, ou peça à IA para gerar um plano a partir da análise de uma meta em risco."}
       </p>
       <Button
         onClick={onNovo}
@@ -79,7 +139,7 @@ function EmptyState({ onNovo }: { onNovo: () => void }) {
         className="hover:opacity-90"
       >
         <Plus className="h-4 w-4 mr-1.5" />
-        Criar primeiro plano
+        {filtrado ? "Criar primeiro plano desta meta" : "Criar primeiro plano"}
       </Button>
     </div>
   );
