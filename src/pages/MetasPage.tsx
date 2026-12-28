@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Plus, Target } from "lucide-react";
+import { ListChecks, Plus, Target } from "lucide-react";
+import { Link } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -292,6 +293,13 @@ export default function MetasPage() {
                         </div>
                       )}
                     </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" asChild>
+                        <Link to={`/planos?meta=${meta.id}`}>
+                          <ListChecks className="h-4 w-4 mr-1.5" />
+                          Ver tarefas
+                        </Link>
+                      </Button>
                     <Button
                       size="sm"
                       variant="outline"
@@ -311,6 +319,7 @@ export default function MetasPage() {
                     >
                       Reabrir
                     </Button>
+                    </div>
                   </div>
                   );
                 })}

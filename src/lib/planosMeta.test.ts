@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { contagemTarefas, filtrarPlanosDaMeta } from "./planosMeta";
+import {
+  contagemTarefas,
+  filtrarPlanosDaMeta,
+  planosVisiveis,
+  rotuloMarcarRealizado,
+} from "./planosMeta";
 
 const planos = [
   { id: "p1", meta_id: "meta-a", tarefas: [{ concluida: true }, { concluida: false }] },
@@ -33,5 +38,36 @@ describe("contagemTarefas", () => {
 
   it("sem planos conta zero", () => {
     expect(contagemTarefas([])).toEqual({ concluidas: 0, total: 0 });
+  });
+});
+
+describe("planosVisiveis", () => {
+  const comArquivada = [
+    ...planos,
+    {
+      id: "p5",
+      meta_id: "meta-antiga",
+      meta: { arquivada_em: "2026-12-28T19:00:00.000Z" },
+      tarefas: [{ concluida: false }],
+    },
+  ];
+
+  it("lista geral esconde plano de meta arquivada", () => {
+    expect(planosVisiveis(comArquivada, null).map((p) => p.id)).not.toContain("p5");
+  });
+
+  it("filtro pela meta arquivada mostra as tarefas guardadas", () => {
+    expect(planosVisiveis(comArquivada, "meta-antiga").map((p) => p.id)).toEqual(["p5"]);
+  });
+});
+
+describe("rotuloMarcarRealizado", () => {
+  it("meta do período de 1 usa Marcar realizado", () => {
+    expect(rotuloMarcarRealizado(1)).toBe("Marcar realizado");
+    expect(rotuloMarcarRealizado(null)).toBe("Marcar realizado");
+  });
+
+  it("meta do período maior que 1 deixa claro que soma 1", () => {
+    expect(rotuloMarcarRealizado(4)).toBe("Marcar +1 realizado");
   });
 });

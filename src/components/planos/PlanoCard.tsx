@@ -55,6 +55,7 @@ import {
   labelMomentoRecorrencia,
 } from "@/lib/agenda";
 import { AgendarAcaoModal } from "@/components/planos/AgendarAcaoModal";
+import { rotuloMarcarRealizado } from "@/lib/planosMeta";
 import { RecorrenciaAgendaFields } from "@/components/planos/RecorrenciaAgendaFields";
 import { EditarPlanoModal } from "@/components/planos/EditarPlanoModal";
 import { EditarTarefaModal } from "@/components/planos/EditarTarefaModal";
@@ -86,7 +87,9 @@ export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
     responsaveis.find((responsavel) => responsavel.id === user?.id)?.id ??
     responsaveis[0]?.id ??
     "";
-  const podeGerenciarPlano = isAdmin || plano.criado_por === user?.id;
+  const somenteLeitura = !!plano.meta?.arquivada_em;
+  const podeGerenciarPlano =
+    !somenteLeitura && (isAdmin || plano.criado_por === user?.id);
   const [adding, setAdding] = useState(false);
   const [editarPlanoOpen, setEditarPlanoOpen] = useState(false);
   const [nova, setNova] = useState({
@@ -202,6 +205,11 @@ export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
               </Link>
             )}
             {plano.meta && <StatusChip status={plano.meta.status} size="sm" />}
+            {somenteLeitura && (
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted">
+                Meta finalizada ou arquivada
+              </span>
+            )}
           </div>
           <div className="text-xs text-muted-foreground">
             Execução do plano: {pct}% · {done}/{total} em dia · criado em{" "}
@@ -210,6 +218,7 @@ export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
         </div>
 
         <div className="flex items-center gap-1">
+          {!somenteLeitura && (
           <Button
             type="button"
             variant="ghost"
@@ -221,6 +230,7 @@ export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
           >
             <Pencil className="h-4 w-4" />
           </Button>
+          )}
           {podeGerenciarPlano && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
@@ -286,10 +296,19 @@ export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
         </div>
       </div>
 
+      {somenteLeitura && (
+        <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+          Tarefas guardadas para consulta. Reabra a meta se precisar voltar a
+          executar alguma delas.
+        </p>
+      )}
+
       {/* ações */}
       {total === 0 ? (
         <p className="text-sm text-muted-foreground py-2">
-          Nenhuma ação ainda. Adicione abaixo.
+          {somenteLeitura
+            ? "Nenhuma ação guardada neste plano."
+            : "Nenhuma ação ainda. Adicione abaixo."}
         </p>
       ) : (
         <ul className="space-y-2">
@@ -302,13 +321,14 @@ export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
               responsaveis={responsaveis}
               currentUserId={user?.id ?? null}
               podeExcluir={podeGerenciarPlano}
+              somenteLeitura={somenteLeitura}
             />
           ))}
         </ul>
       )}
 
       {/* nova ação */}
-      {adding ? (
+      {somenteLeitura ? null : adding ? (
         <form onSubmit={submitNova} className="space-y-2 pt-1">
           <Input
             autoFocus
@@ -445,6 +465,7 @@ function TarefaLinha({
   responsaveis,
   currentUserId,
   podeExcluir,
+  somenteLeitura = false,
 }: {
   tarefa: Tarefa;
   execucoes: Execucao[];
@@ -452,12 +473,14 @@ function TarefaLinha({
   responsaveis: MembroResumo[];
   currentUserId: string | null;
   podeExcluir: boolean;
+  somenteLeitura?: boolean;
 }) {
   const registrar = useRegistrarExecucao();
   const deleteTarefa = useDeleteTarefa();
   const [valor, setValor] = useState("");
   const [agendarOpen, setAgendarOpen] = useState(false);
   const [editarOpen, setEditarOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const freq = getFrequencia(tarefa);
   const exec = execucaoTarefa(tarefa, execucoes);
   const diasRecorrencia = diasRecorrenciaPersistida(freq, tarefa.dias_semana);
@@ -468,20 +491,41 @@ function TarefaLinha({
     Number(tarefa.quantidade_planejada ?? 1) > 1 ||
     !!tarefa.unidade;
   const podeExecutar =
-    !tarefa.responsavel_id || tarefa.responsavel_id === currentUserId;
+    !somenteLeitura &&
+    (!tarefa.responsavel_id || tarefa.responsavel_id === currentUserId);
   const responsavelNome = nomeResponsavel(responsaveis, tarefa.responsavel_id);
+
+  const registrarQuantidade = async (quantidade: number) => {
+    await registrar.mutateAsync({
+      tarefaId: tarefa.id,
+      quantidade,
+      data: todayISO(),
+    });
+  };
+
+  const marcarRealizado = async () => {
+    try {
+      await registrarQuantidade(1);
+      const novoRealizado = exec.realizado + 1;
+      toast.success(
+        novoRealizado >= exec.planejado
+          ? "Realizado registrado. Período cumprido."
+          : `Realizado registrado. Agora ${novoRealizado} de ${exec.planejado} ${exec.periodoLabel}.`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao registrar");
+    }
+  };
 
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
     const num = Number(valor.replace(",", "."));
-    if (!Number.isFinite(num)) return toast.error("Informe um número.");
+    if (!Number.isFinite(num) || num <= 0)
+      return toast.error("Informe uma quantidade maior que zero.");
     try {
-      await registrar.mutateAsync({
-        tarefaId: tarefa.id,
-        quantidade: num,
-        data: todayISO(),
-      });
+      await registrarQuantidade(num);
       setValor("");
+      setManualOpen(false);
       toast.success("Execução registrada");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao registrar");
@@ -526,6 +570,8 @@ function TarefaLinha({
         >
           {tarefa.descricao}
         </span>
+        {!somenteLeitura && (
+          <>
         <Button
           type="button"
           variant="ghost"
@@ -553,6 +599,8 @@ function TarefaLinha({
         >
           <CalendarClock className="h-3.5 w-3.5" />
         </Button>
+          </>
+        )}
         {podeExcluir && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -669,25 +717,67 @@ function TarefaLinha({
           <span className="text-[10px] text-muted-foreground">
             ({exec.periodoLabel})
           </span>
-          {podeExecutar ? (
-            <form onSubmit={salvar} className="flex items-center gap-1 ml-auto">
-              <Input
-                value={valor}
-                onChange={(e) => setValor(e.target.value)}
-                placeholder="realizado"
-                inputMode="decimal"
-                className="h-7 w-[92px] text-xs"
-              />
+          {somenteLeitura ? (
+            <span className="ml-auto text-[10px] text-muted-foreground">
+              Guardada para consulta
+            </span>
+          ) : podeExecutar ? (
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
               <Button
-                type="submit"
+                type="button"
                 size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                disabled={!valor}
+                className="h-8 text-xs font-semibold"
+                style={{ backgroundColor: "var(--color-green)", color: "white" }}
+                disabled={registrar.isPending}
+                onClick={marcarRealizado}
               >
-                Registrar
+                <Check className="h-3.5 w-3.5 mr-1" />
+                {registrar.isPending
+                  ? "Registrando"
+                  : rotuloMarcarRealizado(tarefa.quantidade_planejada)}
               </Button>
-            </form>
+              {manualOpen ? (
+                <form onSubmit={salvar} className="flex items-center gap-1">
+                  <Input
+                    autoFocus
+                    value={valor}
+                    onChange={(e) => setValor(e.target.value)}
+                    placeholder="Quantidade"
+                    aria-label="Quantidade realizada"
+                    inputMode="decimal"
+                    className="h-8 w-[92px] text-xs"
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    disabled={!valor || registrar.isPending}
+                  >
+                    Registrar quantidade
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 text-xs"
+                    onClick={() => setManualOpen(false)}
+                  >
+                    Cancelar
+                  </Button>
+                </form>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 text-xs text-muted-foreground"
+                  onClick={() => setManualOpen(true)}
+                >
+                  Outra quantidade
+                </Button>
+              )}
+            </div>
           ) : (
             <span className="ml-auto text-[10px] text-muted-foreground">
               O registro será feito por {responsavelNome}

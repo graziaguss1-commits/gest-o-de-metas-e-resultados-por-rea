@@ -19,6 +19,7 @@ export type PlanoWithMeta = Plano & {
     nome: string;
     status: "verde" | "amarelo" | "vermelho";
     area: string;
+    arquivada_em?: string | null;
     responsaveis: MembroResumo[];
   } | null;
   tarefas: Tarefa[];
@@ -121,6 +122,9 @@ async function sincronizarEtapasDaMeta(metaId: string | null | undefined) {
     .eq("id", metaId)
     .maybeSingle();
   if (metaError || !meta) return;
+  // Meta finalizada ou arquivada é histórico fechado. Recalcular aqui
+  // sobrescreveria o resultado final que ela viu ao finalizar.
+  if (meta.arquivada_em) return;
 
   if (meta.metric_type === "habito") {
     await sincronizarHabitoDaMeta(metaId, meta);
@@ -194,9 +198,10 @@ async function sincronizarEtapasDaMeta(metaId: string | null | undefined) {
     .eq("id", metaId);
 }
 
-export function usePlanos() {
+export function usePlanos(opcoes?: { incluirArquivadas?: boolean }) {
+  const incluirArquivadas = opcoes?.incluirArquivadas ?? false;
   return useQuery({
-    queryKey: PLANOS_KEY,
+    queryKey: [...PLANOS_KEY, incluirArquivadas ? "com-arquivadas" : "ativas"],
     queryFn: async (): Promise<PlanoWithMeta[]> => {
       const [
         { data: planos, error: pErr },
@@ -258,10 +263,13 @@ export function usePlanos() {
           : null,
         tarefas: tarefasByPlano.get(p.id) ?? [],
       }))
-      // Plano de meta arquivada some junto. Derivado da meta, nao marcado no
-      // plano: um segundo lugar para guardar "arquivado" sairia do ar na
-      // primeira vez que alguem desarquivasse a meta e esquecesse o plano.
+      // Plano de meta arquivada some das telas do dia a dia. Derivado da
+      // meta, nao marcado no plano: um segundo lugar para guardar
+      // "arquivado" sairia do ar na primeira vez que alguem desarquivasse a
+      // meta e esquecesse o plano. A consulta explícita pela meta pede
+      // incluirArquivadas para ela rever as tarefas guardadas depois.
       .filter((p) => {
+        if (incluirArquivadas) return true;
         const meta = p.meta_id ? metaById.get(p.meta_id) : null;
         return !meta?.arquivada_em;
       });
@@ -274,9 +282,10 @@ export function usePlanos() {
       const metasDerivadas = (metas ?? [])
         .filter(
           (meta) =>
-            meta.metric_type === "projeto" ||
-            meta.metric_type === "habito" ||
-            meta.unidade === "etapas",
+            !meta.arquivada_em &&
+            (meta.metric_type === "projeto" ||
+              meta.metric_type === "habito" ||
+              meta.unidade === "etapas"),
         )
         .map((meta) => meta.id);
       await Promise.all(
