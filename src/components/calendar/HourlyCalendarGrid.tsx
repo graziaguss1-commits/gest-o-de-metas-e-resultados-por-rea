@@ -280,7 +280,7 @@ export function HourlyCalendarGrid({
                 id: `compromisso:${item.id}`,
                 titulo: item.titulo,
                 concluido: item.concluido,
-                podeConcluir: item.recorrencia === "nenhuma",
+                podeConcluir: true,
               },
             ],
           }),

@@ -51,6 +51,7 @@ import {
 } from "@/hooks/useCompromissos";
 import {
   usePlanos,
+  useDesfazerExecucao,
   useRegistrarExecucao,
   useToggleTarefa,
 } from "@/hooks/usePlanos";
@@ -362,6 +363,7 @@ export default function HojePage() {
   const alternarCronometro = useAlternarCronometroAgendamento();
   const finalizarCronometro = useFinalizarCronometroAgendamento();
   const registrarExecucao = useRegistrarExecucao();
+  const desfazerExecucao = useDesfazerExecucao();
   const toggleTarefa = useToggleTarefa();
   const toggleAction = useToggleAction();
   const concluirOcorrencia = useConcluirOcorrencia();
@@ -382,8 +384,18 @@ export default function HojePage() {
     setConcluindoId(bloco.id);
     try {
       if (bloco.tipo === "plano" && bloco.agendamento) {
-        if (bloco.concluido) return;
         const tarefa = bloco.tarefaId ? taskById.get(bloco.tarefaId) : undefined;
+        if (bloco.concluido) {
+          await desfazerExecucao.mutateAsync({
+            tarefaId: bloco.agendamento.tarefa_id,
+            agendamentoId: bloco.agendamento.id,
+          });
+          if (tarefa && getFrequencia(tarefa) === "unica" && tarefa.concluida) {
+            await toggleTarefa.mutateAsync({ id: tarefa.id, concluida: false });
+          }
+          toast.success("Bloco desmarcado.");
+          return;
+        }
         if (!tarefa) throw new Error("Ação do plano não encontrada.");
         const segundos = segundosDoCronometro(bloco.agendamento);
         if (bloco.agendamento.cronometro_iniciado_em || segundos > 0) {
@@ -408,9 +420,9 @@ export default function HojePage() {
         });
       }
       localStorage.removeItem(TIMER_LOCAL(bloco.id));
-      if (!bloco.concluido) toast.success("Bloco marcado como feito.");
+      toast.success(bloco.concluido ? "Bloco desmarcado." : "Bloco marcado como feito.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível marcar como feito.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível atualizar o bloco.");
     } finally {
       setConcluindoId(null);
     }
@@ -611,7 +623,7 @@ export default function HojePage() {
               onClick={() => marcarFeito(bloco)}
             >
               {concluindoId === bloco.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Circle className="h-3.5 w-3.5" />}
-              {perdido ? "Fiz depois" : "Concluir"}
+              {bloco.concluido ? "Desmarcar" : perdido ? "Fiz depois" : "Concluir"}
             </Button>
             {ref && (
               <Button
@@ -736,8 +748,8 @@ export default function HojePage() {
   const botaoConcluir = (bloco: BlocoAgendaDia) => (
     <button
       type="button"
-      aria-label={bloco.concluido ? `Concluído: ${bloco.titulo}` : `Concluir ${bloco.titulo}`}
-      disabled={concluindoId === bloco.id || bloco.tipo === "google" || (bloco.tipo === "plano" && bloco.concluido)}
+      aria-label={bloco.concluido ? `Desmarcar ${bloco.titulo}` : `Concluir ${bloco.titulo}`}
+      disabled={concluindoId === bloco.id || bloco.tipo === "google"}
       onClick={() => marcarFeito(bloco)}
       className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border text-white transition disabled:cursor-default ${
         bloco.concluido
@@ -896,14 +908,14 @@ export default function HojePage() {
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={concluindoId === bloco.id || bloco.concluido}
+                    disabled={concluindoId === bloco.id}
                     onClick={() => marcarFeito(bloco)}
                     className="min-h-11 shrink-0 rounded-[10px] border-[rgba(122,92,77,0.4)] bg-transparent px-3.5 text-[11px] font-semibold text-[#76574A] hover:bg-[#F7ECE5] hover:text-[#76574A] disabled:opacity-60"
                   >
                     {concluindoId === bloco.id ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : bloco.concluido ? (
-                      "Feito"
+                      "Desmarcar"
                     ) : (
                       "Concluir"
                     )}
