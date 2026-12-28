@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { CalendarDays, ClipboardList, CalendarCheck, Sun, HelpCircle, LayoutDashboard, Lightbulb, ListChecks, LogOut, Plus, Settings, Target } from "lucide-react";
+import { ClipboardList, CalendarCheck, Sun, HelpCircle, LayoutDashboard, LogOut, Plus, Settings, Target } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -11,15 +11,13 @@ export function AppSidebar({ onLancarResultado }: { onLancarResultado?: () => vo
   const collapsed = state === "collapsed";
   const { pathname } = useLocation();
   const { signOut, profile, isAdmin } = useAuth();
+  // Fase 1 da simplificação: quatro telas no menu. As rotas antigas
+  // continuam acessíveis por link direto, só saíram da navegação.
   const items: NavItem[] = [
     { title: "Hoje", url: "/", icon: Sun },
-    { title: "Performance", url: "/dashboard", icon: LayoutDashboard },
-    { title: "Metas e objetivos", url: "/metas", icon: Target },
-    { title: "Planos de ação", url: "/planos", icon: ListChecks },
-    { title: "Impacto × esforço", url: "/acoes", icon: Lightbulb },
-    { title: "Calendário", url: "/calendario", icon: CalendarDays },
-    { title: "Planejar semana", url: "/planejamento-semanal", icon: CalendarCheck },
-    { title: "Resumo semanal", url: "/resumo-semanal", icon: ClipboardList },
+    { title: "Semana", url: "/planejamento-semanal", icon: CalendarCheck },
+    { title: "Metas 2027", url: "/metas", icon: Target },
+    { title: "Revisão", url: "/resumo-semanal", icon: ClipboardList },
   ];
   const footerItems: NavItem[] = [
     { title: "Ajuda", url: "/ajuda", icon: HelpCircle },

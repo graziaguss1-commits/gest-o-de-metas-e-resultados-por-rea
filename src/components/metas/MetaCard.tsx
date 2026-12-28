@@ -4,12 +4,17 @@ import { toast } from "sonner";
 import { useArquivarMeta } from "@/hooks/useMetas";
 import { Archive, ChevronDown, History, Plus, Sparkles, Calendar, Pencil } from "lucide-react";
 import {
+  acaoSemanalDaMeta,
+  desvioPercentual,
   ehHabito,
   formatDateISOToBR,
   formatProgresso,
   getMetricType,
+  prazoEmPalavras,
   progressoEsperado,
   progressoReal,
+  proximoPassoDaMeta,
+  ritmoEmPalavras,
   type MetaWithResponsavel,
   type Status,
 } from "@/lib/metas";
@@ -107,6 +112,25 @@ export function MetaCard({ meta, defaultOpen, onLancarResultado, onVerHistorico,
           )}
         />
       </button>
+
+      {/* Leitura simples, sempre visível: resultado, ação sob controle,
+          ritmo e próximo passo. O detalhe continua no card aberto. */}
+      <div className="grid gap-3 border-t px-4 py-3 sm:grid-cols-3">
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Resultado</div>
+          <div className="mt-0.5 text-sm font-semibold">{formatProgresso(meta)}</div>
+          <div className="text-[11px] text-muted-foreground">{prazoEmPalavras(meta.data_fim)}</div>
+        </div>
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Ação semanal sob seu controle</div>
+          <div className="mt-0.5 text-sm">{acaoSemanalDaMeta(meta.descricao) ?? "Ação semanal a definir"}</div>
+        </div>
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Ritmo</div>
+          <div className="mt-0.5 text-sm font-semibold capitalize">{ritmoEmPalavras(desvioPercentual(meta))}</div>
+          <div className="text-[11px] text-muted-foreground">Próximo passo de 2 minutos: {proximoPassoDaMeta(meta)}</div>
+        </div>
+      </div>
 
       {open && (
         <div className="px-4 pb-4 pt-0 space-y-4 border-t bg-muted/20">

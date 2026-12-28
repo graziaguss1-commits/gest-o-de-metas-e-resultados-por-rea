@@ -412,12 +412,17 @@ export default function HojePage() {
           <div className="rounded-2xl border border-dashed bg-card p-6 text-center">
             <CheckCircle2 className="mx-auto h-6 w-6 text-[var(--color-green)]" />
             <p className="mt-2 text-sm font-semibold">
-              {blocosHoje.length ? "Tudo feito por hoje." : "Nenhum bloco planejado para hoje."}
+              {blocosHoje.length ? "Tudo feito por hoje." : "Tarefa-mestra de hoje ainda não definida."}
             </p>
             {!blocosHoje.length && (
-              <Button asChild size="sm" variant="outline" className="mt-3">
-                <Link to="/planejamento-semanal"><CalendarCheck className="mr-1.5 h-4 w-4" />Planejar a semana</Link>
-              </Button>
+              <>
+                <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
+                  Uma prioridade por dia, dentro de até 70% do dia planejado. Escolha a de hoje no planejamento da semana.
+                </p>
+                <Button asChild size="sm" variant="outline" className="mt-3">
+                  <Link to="/planejamento-semanal"><CalendarCheck className="mr-1.5 h-4 w-4" />Planejar a semana</Link>
+                </Button>
+              </>
             )}
           </div>
         )}
@@ -755,8 +760,9 @@ function PrioridadeCard({
         {ehTop ? <Star className="h-3.5 w-3.5" /> : <Target className="h-3.5 w-3.5" />}
         {/* Sem escolha dela, isto é sugestão, não prioridade. A tela não
             pode dar a entender que ela decidiu o que não decidiu. */}
-        {ehTop ? "Prioridade do dia" : "Próximo bloco"}
+        {ehTop ? "Tarefa-mestra do dia" : "Sugestão de tarefa-mestra"}
       </div>
+      <p className="mt-1 text-xs text-muted-foreground">Uma prioridade por dia. Faça esta primeiro.</p>
       <h2 className="mt-1 font-display text-xl font-semibold">{bloco.titulo}</h2>
       <p className="text-xs text-muted-foreground">{bloco.inicio}–{bloco.fim} · {bloco.detalhe}</p>
 
@@ -778,7 +784,7 @@ function PrioridadeCard({
         </div>
       )}
 
-      {iniciado && (bloco.primeiroPasso || bloco.versaoMinima) && (
+      {(bloco.primeiroPasso || bloco.versaoMinima) && (
         <div className="mt-4 space-y-2 rounded-xl border bg-muted/40 p-3">
           {bloco.primeiroPasso && (
             <div>
