@@ -2,19 +2,39 @@ import { describe, expect, it } from "vitest";
 import { ritmoEmPalavras } from "@/lib/metas";
 
 describe("ritmoEmPalavras", () => {
-  it("diz a direção em palavras, sem sinal nem sigla", () => {
-    expect(ritmoEmPalavras(-40)).toBe("40 pontos atrás");
-    expect(ritmoEmPalavras(12)).toBe("12 pontos à frente");
+  it("usa linguagem clara, sem ponto percentual", () => {
+    expect(ritmoEmPalavras(-80)).toBe("bem atrás do ritmo");
+    expect(ritmoEmPalavras(-12)).toBe("precisa acelerar");
+    expect(ritmoEmPalavras(12)).toBe("à frente do ritmo");
   });
 
-  it("trata oscilação de até 5 pontos como ritmo normal", () => {
+  it("trata oscilação pequena como ritmo normal", () => {
     expect(ritmoEmPalavras(0)).toBe("no ritmo");
     expect(ritmoEmPalavras(4)).toBe("no ritmo");
     expect(ritmoEmPalavras(-4)).toBe("no ritmo");
   });
 
-  it("sai do ritmo a partir de 5 pontos para cada lado", () => {
-    expect(ritmoEmPalavras(5)).toBe("5 pontos à frente");
-    expect(ritmoEmPalavras(-5)).toBe("5 pontos atrás");
+  it("separa acelerar de bem atrás do ritmo", () => {
+    expect(ritmoEmPalavras(-5)).toBe("precisa acelerar");
+    expect(ritmoEmPalavras(-20)).toBe("precisa acelerar");
+    expect(ritmoEmPalavras(-21)).toBe("bem atrás do ritmo");
+  });
+
+  it("meta que ainda não começou não aparece como atraso", () => {
+    expect(ritmoEmPalavras(-80, { progresso: 0, esperado: 0 })).toBe(
+      "começando agora",
+    );
+    expect(ritmoEmPalavras(-3, { progresso: 0.02, esperado: 0.05 })).toBe(
+      "começando agora",
+    );
+  });
+
+  it("perto do alvo e meta atingida ganham da leitura de calendário", () => {
+    expect(ritmoEmPalavras(-30, { progresso: 0.85, esperado: 1 })).toBe(
+      "perto da meta",
+    );
+    expect(ritmoEmPalavras(-10, { progresso: 1, esperado: 1 })).toBe(
+      "meta atingida",
+    );
   });
 });

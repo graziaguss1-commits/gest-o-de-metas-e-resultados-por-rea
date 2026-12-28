@@ -51,4 +51,13 @@ describe("montarCSV", () => {
   it("leva o progresso já calculado, não o valor cru", () => {
     expect(montarCSV([meta()])).toContain(",50,100,R$ mil,50,");
   });
+
+  it("leva o ritmo em palavras, sem ponto percentual", () => {
+    const csv = montarCSV([
+      meta({ valor_atual: 0, data_inicio: "2099-01-01", data_fim: "2099-12-31" }),
+    ]);
+    expect(csv).toContain("Ritmo");
+    expect(csv).toContain("começando agora");
+    expect(csv).not.toContain("pontos");
+  });
 });

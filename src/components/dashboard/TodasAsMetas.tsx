@@ -15,6 +15,7 @@ import {
   desvioPercentual,
   formatDateISOToBR,
   formatValor,
+  progressoEsperado,
   progressoReal,
   ritmoEmPalavras,
   type MetaWithResponsavel,
@@ -277,7 +278,7 @@ export function TodasAsMetas({ metas }: { metas: MetaWithResponsavel[] }) {
                                     : "var(--color-green)",
                             }}
                           >
-                            {ritmoEmPalavras(desvio)}
+                            {ritmoEmPalavras(desvio, { progresso: real, esperado: progressoEsperado(m.data_inicio, m.data_fim) })}
                           </span>
                         </td>
                         <td className="px-4 py-3">

@@ -252,17 +252,24 @@ export function statusDaAderencia(
 }
 
 /**
- * O desvio dito em palavras, no lugar de "-40pp".
+ * O ritmo dito em linguagem de decisão, sem ponto percentual.
  *
- * A sigla não dizia nada a quem lê — e o sinal sozinho também não: "-40"
- * não revela se isso é ruim. Aqui o texto já traz a direção, e a faixa de
- * 5 pontos para cada lado vira "no ritmo" porque oscilação dessa ordem é
- * ruído de calendário, não atraso.
+ * O desvio continua sendo a conta interna entre progresso e tempo, mas a
+ * tela mostra só o que fazer com ele. Meta no começo não é atraso, e meta
+ * perto do alvo merece ser lida pelo alvo, não pela distância do calendário.
  */
-export function ritmoEmPalavras(desvio: number): string {
-  if (desvio >= 5) return `${desvio} pontos à frente`;
+export function ritmoEmPalavras(
+  desvio: number,
+  contexto: { progresso?: number; esperado?: number } = {},
+): string {
+  const { progresso, esperado } = contexto;
+  if (progresso != null && progresso >= 1) return "meta atingida";
+  if (progresso != null && progresso >= 0.8) return "perto da meta";
+  if (esperado != null && esperado <= 0.05) return "começando agora";
+  if (desvio >= 5) return "à frente do ritmo";
   if (desvio > -5) return "no ritmo";
-  return `${Math.abs(desvio)} pontos atrás`;
+  if (desvio >= -20) return "precisa acelerar";
+  return "bem atrás do ritmo";
 }
 
 export function formatValor(valor: number, unidade: string): string {

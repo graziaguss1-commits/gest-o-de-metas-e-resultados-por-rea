@@ -133,7 +133,7 @@ export function MetaCard({ meta, defaultOpen, onLancarResultado, onVerHistorico,
         </div>
         <div>
           <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Ritmo</div>
-          <div className="mt-0.5 text-sm font-semibold capitalize">{ritmoEmPalavras(desvioPercentual(meta))}</div>
+          <div className="mt-0.5 text-sm font-semibold capitalize">{ritmoEmPalavras(desvioPercentual(meta), { progresso: real, esperado })}</div>
           <div className="text-[11px] text-muted-foreground">Próximo passo de 2 minutos: {proximoPassoDaMeta(meta)}</div>
         </div>
       </div>
@@ -314,7 +314,7 @@ function BurnUpMini({ meta }: { meta: MetaWithResponsavel }) {
           Esperado
         </span>
         <span className="ml-auto" style={{ color: "var(--color-blue)" }}>
-          Desvio: {Math.round((real - esperado) * 100)}pp
+          Ritmo: {ritmoEmPalavras(Math.round((real - esperado) * 100), { progresso: real, esperado })}
         </span>
         <span className="opacity-0">.{status}</span>
       </div>
