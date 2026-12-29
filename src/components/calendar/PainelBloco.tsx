@@ -87,8 +87,11 @@ export function ConteudoBloco({
         {bloco.titulo}
       </h2>
       <p className="mt-1 text-[11px] text-[#66666D]">
-        {feitas} de {bloco.itens.length}{" "}
-        {bloco.itens.length === 1 ? "feita" : "feitas"}
+        {bloco.itens.some((item) => item.podeConcluir)
+          ? `${feitas} de ${bloco.itens.length} ${bloco.itens.length === 1 ? "feita" : "feitas"}`
+          : onAbrirItem
+            ? "Horário reservado. Toque no nome para mudar ou liberar."
+            : "Horário reservado."}
       </p>
       {bloco.choque && (
         <div className="mt-3 rounded-[10px] bg-[#FBEAEA] px-3 py-2 text-[12px] leading-relaxed text-[#7D1D22]">
@@ -127,25 +130,20 @@ export function ConteudoBloco({
                 onArrastarItem && item.arrastavel ? "cursor-grab active:cursor-grabbing" : ""
               }`}
             >
+              {item.podeConcluir && (
               <button
                 type="button"
-                disabled={!item.podeConcluir || item.pendente}
+                disabled={item.pendente}
                 aria-label={
                   item.concluido ? `Reabrir ${item.titulo}` : `Concluir ${item.titulo}`
                 }
-                title={
-                  item.podeConcluir
-                    ? item.concluido
-                      ? "Reabrir"
-                      : "Concluir"
-                    : "Sem conclusão neste bloco"
-                }
+                title={item.concluido ? "Reabrir" : "Concluir"}
                 onClick={() => onConcluirItem(item)}
                 className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border text-white transition lg:h-8 lg:w-8 ${
                   item.concluido
                     ? "border-transparent bg-[linear-gradient(135deg,#8B6B5B,#6D5043)]"
                     : "border-[rgba(20,20,24,0.30)] bg-white hover:border-[#7A5C4D]"
-                } ${item.podeConcluir ? "" : "cursor-default opacity-50"}`}
+                }`}
               >
                 {item.pendente ? (
                   <Loader2 className="h-4 w-4 animate-spin text-[#76574A]" />
@@ -153,6 +151,7 @@ export function ConteudoBloco({
                   <Check className="h-4 w-4" />
                 ) : null}
               </button>
+              )}
               {onAbrirItem ? (
                 <button
                   type="button"

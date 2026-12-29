@@ -1,3 +1,4 @@
+import { ehBloqueio } from "@/lib/bloqueio";
 import { useMemo } from "react";
 import { useActions } from "@/hooks/useActions";
 import { useAgendamentos } from "@/hooks/useAgendamentos";
@@ -163,10 +164,13 @@ export function useAgendaPeriodo(
       data: compromisso.data,
       origemId: compromisso.id,
       titulo: compromisso.titulo,
-      detalhe: `${compromisso.area} · compromisso`,
+      detalhe: ehBloqueio(compromisso)
+        ? "Horário bloqueado"
+        : `${compromisso.area} · compromisso`,
       inicio: hhmm(compromisso.hora_inicio),
       fim: hhmm(compromisso.hora_fim),
-      tipo: "compromisso",
+      // Como o horário do Google: ocupa a agenda, mas não é algo a cumprir.
+      tipo: ehBloqueio(compromisso) ? "google" : "compromisso",
       area: compromisso.area ?? null,
       concluido: compromisso.concluido,
     }));

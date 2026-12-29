@@ -4,6 +4,7 @@ import type { Compromisso } from "@/hooks/useCompromissos";
 import type { ActionItem } from "@/hooks/useActions";
 import type { GoogleBusyBlock } from "@/hooks/useGoogleCalendar";
 import type { Tarefa } from "@/lib/metas";
+import { ehBloqueio } from "@/lib/bloqueio";
 import { hhmm, horaFim, horarioEmMinutos, minutosEmHorario } from "@/lib/agenda";
 import {
   MINUTOS_SEM_CHOQUE,
@@ -31,7 +32,7 @@ const ALTURA_MINIMA = PX_POR_HORA / 2;
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-type Tipo = "tarefas" | "compromisso" | "google";
+type Tipo = "tarefas" | "compromisso" | "bloqueio" | "google";
 type BlocoGrade = BlocoSelecionado & PosicaoNaGrade & { tipo: Tipo };
 
 type TarefaGrade = TarefaDoBloco & {
@@ -169,7 +170,7 @@ export function HourlyCalendarGrid({
           .forEach((item) =>
             blocos.push({
               ...base,
-              tipo: "compromisso",
+              tipo: ehBloqueio(item) ? "bloqueio" : "compromisso",
               chave: `compromisso:${item.id}`,
               inicio: hhmm(item.hora_inicio),
               fim: hhmm(item.hora_fim),
@@ -178,8 +179,8 @@ export function HourlyCalendarGrid({
                 {
                   id: `compromisso:${item.id}`,
                   titulo: item.titulo,
-                  concluido: item.concluido,
-                  podeConcluir: true,
+                  concluido: ehBloqueio(item) ? false : item.concluido,
+                  podeConcluir: !ehBloqueio(item),
                   arrastavel: true,
                 },
               ],
@@ -261,6 +262,7 @@ export function HourlyCalendarGrid({
     todos.find(
       (b) =>
         b.tipo !== "google" &&
+        b.tipo !== "bloqueio" &&
         (b.data > hoje || (b.data === hoje && b.minFim > minutoAtual)),
     ) ??
     todos[0] ??
@@ -386,6 +388,8 @@ export function HourlyCalendarGrid({
                   const fundo =
                     bloco.tipo === "compromisso"
                       ? "bg-[#DFE8DF] text-[#22422F]"
+                      : bloco.tipo === "bloqueio"
+                        ? "text-[#4A4A50] bg-[repeating-linear-gradient(135deg,#E4E4E7_0_8px,#EDEDEF_8px_16px)]"
                       : bloco.tipo === "google"
                         ? "border-dashed bg-[#F7F7F8] text-[#55555C]"
                         : "bg-[#EEF0F4] text-[#1C1C1E]";
@@ -404,7 +408,7 @@ export function HourlyCalendarGrid({
                         bloco.choque
                           ? "border-2 border-[#A1262C]"
                           : "border-[rgba(20,20,24,0.10)]"
-                      } ${fundo} ${ativo ? "xl:bg-[#7A5C4D] xl:text-white xl:shadow-[0_8px_20px_rgba(20,20,30,0.25)]" : ""}`}
+                      } ${fundo} ${ativo ? "xl:bg-[#7A5C4D] xl:bg-none xl:text-white xl:shadow-[0_8px_20px_rgba(20,20,30,0.25)]" : ""}`}
                       style={{
                         top: topo(bloco.minInicio) + 1,
                         height: px,
@@ -423,6 +427,8 @@ export function HourlyCalendarGrid({
                             ? `${feitas} de ${bloco.itens.length} ${bloco.itens.length === 1 ? "feita" : "feitas"}`
                             : bloco.tipo === "google"
                               ? "Google Agenda"
+                              : bloco.tipo === "bloqueio"
+                                ? "Bloqueado"
                               : tudoFeito
                                 ? "Compromisso feito"
                                 : "Compromisso"}
