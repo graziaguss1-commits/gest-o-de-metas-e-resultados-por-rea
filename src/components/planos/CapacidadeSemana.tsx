@@ -94,7 +94,7 @@ export function CapacidadeSemana({ inicioSemana }: { inicioSemana?: string }) {
 
   return (
     <div>
-      <p className="mb-3 text-[14px] leading-relaxed text-[#4A4A50]">
+      <p className="mb-3 text-[12px] leading-relaxed text-[#4A4A50]">
         Em cada dia cabem{" "}
         <strong className="text-[#1C1C1E]">
           {formatTotalHoras(capacidade)}
@@ -122,7 +122,7 @@ export function CapacidadeSemana({ inicioSemana }: { inicioSemana?: string }) {
               key={iso(d)}
               className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-[rgba(20,20,24,0.09)] py-3.5"
             >
-              <div className="w-[110px] shrink-0 text-[14px] font-bold capitalize">
+              <div className="w-[110px] shrink-0 text-[12px] font-bold capitalize">
                 {diaLabel} {d.getDate()}
               </div>
               <div
@@ -148,11 +148,11 @@ export function CapacidadeSemana({ inicioSemana }: { inicioSemana?: string }) {
                   style={{ left: "70%" }}
                 />
               </div>
-              <div className="semana-mono w-14 shrink-0 text-right text-[13px]">
+              <div className="semana-mono w-14 shrink-0 text-right text-[12px]">
                 {formatTotalHoras(cap.planejado)}
               </div>
               <div
-                className={`w-[120px] shrink-0 text-right text-[13px] font-bold ${
+                className={`w-[120px] shrink-0 text-right text-[12px] font-bold ${
                   cap.sobrecarga ? "text-[#76574A]" : "text-[#66666D]"
                 }`}
               >
@@ -166,7 +166,7 @@ export function CapacidadeSemana({ inicioSemana }: { inicioSemana?: string }) {
       </div>
 
       {sobrecarregados.length > 0 && (
-        <div className="mt-4 flex items-start gap-2 rounded-[16px] bg-[#F7ECE5] px-5 py-[18px] text-[14px] leading-relaxed text-[#76574A]">
+        <div className="mt-4 flex items-start gap-2 rounded-[16px] bg-[#F7ECE5] px-5 py-[18px] text-[12px] leading-relaxed text-[#76574A]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
             <strong>Olhe o dia que passou primeiro:</strong>{" "}
