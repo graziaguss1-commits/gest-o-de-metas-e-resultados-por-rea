@@ -60,7 +60,7 @@ const ASSUNTOS: [string, RegExp][] = [
   ["Processos", /^(definir|criar|avancar|conectar)\b/],
   ["Prospecção", /prospec|iniciar \d+ conversas/],
   ["Reunião", /\breuniao\b/],
-  ["Análises", /^(analis|avaliar|revisar|fechar)|\bnps\b/],
+  ["Análises", /^(analis|avaliar|revisar|fechar|conferir)|\bnps\b/],
   ["Comercial", /\bleads?\b|orcamento|pagamento|cancelad|enviar mensagem|cobrar/],
   ["Pendências da equipe", /\bpendencias\b/],
   ["Mensagens", /whatsapp|e-?mail/],
@@ -68,6 +68,7 @@ const ASSUNTOS: [string, RegExp][] = [
   ["Financeiro", /nota fiscal|conciliacao|investir|\bgastos\b/],
   ["Estudo", /\baula\b|\blivro\b|\bler\b/],
   ["Casa", /\babraco\b|\bjantar\b/],
+  ["Água", /\bagua\b/],
 ];
 
 /**
@@ -93,7 +94,9 @@ export function nomeDoBloco(
     minutosPorAssunto.set(assunto, (minutosPorAssunto.get(assunto) ?? 0) + duracao(item));
   });
   const [principal] = [...minutosPorAssunto].sort((a, b) => b[1] - a[1]);
-  if (principal) return principal[0];
+  // Assunto que ocupa pouco do bloco esconderia o resto (agua no meio de outra coisa).
+  const total = itens.reduce((soma, item) => soma + duracao(item), 0);
+  if (principal && principal[1] * 3 >= total) return principal[0];
 
   if (itens.length === 1) return itens[0].titulo;
   const planos = [...new Set(itens.map((item) => item.plano).filter(Boolean))];
@@ -177,4 +180,41 @@ export function avisoDeExcesso(bloco: {
   const janela = horarioEmMinutos(bloco.fim) - horarioEmMinutos(bloco.inicio);
   if (bloco.itens.length < 2 || bloco.minutos - janela <= TOLERANCIA) return null;
   return `São ${bloco.itens.length} tarefas somando ${formatDuracao(bloco.minutos)} em ${formatDuracao(janela)}.`;
+}
+
+/** Onde o bloco fica na grade: minutos do dia e a coluna que ele ocupa. */
+export type PosicaoNaGrade = {
+  minInicio: number;
+  minFim: number;
+  coluna: number;
+  colunas: number;
+};
+
+/** Blocos que dividem espaço na tela ficam lado a lado, nunca um sobre o outro. */
+export function distribuirColunas<B extends PosicaoNaGrade>(blocos: B[]): B[] {
+  const fimVisual = (b: B) => Math.max(b.minFim, b.minInicio + MINUTOS_MINIMOS_BLOCO);
+  const ordenados = [...blocos].sort(
+    (a, b) => a.minInicio - b.minInicio || b.minFim - a.minFim,
+  );
+  let grupo: B[] = [];
+  let fimDoGrupo = -1;
+  const fechar = () => {
+    const fins: number[] = [];
+    grupo.forEach((bloco) => {
+      let coluna = fins.findIndex((fim) => fim <= bloco.minInicio);
+      if (coluna < 0) coluna = fins.length;
+      fins[coluna] = fimVisual(bloco);
+      bloco.coluna = coluna;
+    });
+    grupo.forEach((bloco) => (bloco.colunas = fins.length));
+    grupo = [];
+  };
+  ordenados.forEach((bloco) => {
+    if (grupo.length && bloco.minInicio >= fimDoGrupo) fechar();
+    if (!grupo.length) fimDoGrupo = -1;
+    grupo.push(bloco);
+    fimDoGrupo = Math.max(fimDoGrupo, fimVisual(bloco));
+  });
+  fechar();
+  return ordenados;
 }

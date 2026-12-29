@@ -13,12 +13,14 @@ import {
   Sparkles,
   Target,
 } from "lucide-react";
+import { faltaAgendar } from "@/lib/faltaAgendar";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useExecucoes,
   usePlanos,
+  useDesfazerExecucao,
   useRegistrarExecucao,
   useToggleTarefa,
 } from "@/hooks/usePlanos";
@@ -31,6 +33,7 @@ import {
 } from "@/hooks/useActions";
 import {
   useAgendamentos,
+  useTarefasComHorario,
   useMaterializarRecorrencias,
 } from "@/hooks/useAgendamentos";
 import {
@@ -184,6 +187,7 @@ export default function WeeklyPlanningPage() {
   const materializar = useMaterializarRecorrencias();
   const { data: execucoes = [] } = useExecucoes();
   const registrarExecucao = useRegistrarExecucao();
+  const desfazerExecucao = useDesfazerExecucao();
   const toggleTarefa = useToggleTarefa();
   const toggleAction = useToggleAction();
   const concluirOcorrencia = useConcluirOcorrencia();
@@ -309,6 +313,26 @@ export default function WeeklyPlanningPage() {
         (a.prazo ?? "9999").localeCompare(b.prazo ?? "9999"),
     );
   }, [planos, actions, user?.id]);
+
+  const hojeISO = isoLocal(new Date());
+  // Primeiro sem olhar a agenda: rotina completa já sai aqui, e a consulta
+  // fica só com as poucas que podem mesmo estar sem horário.
+  const candidatas = useMemo(
+    () => faltaAgendar(tasks, new Set(), hojeISO),
+    [tasks, hojeISO],
+  );
+  const { data: tarefasComHorario } = useTarefasComHorario(
+    candidatas.filter((t) => t.origem === "plano").map((t) => t.id),
+    hojeISO,
+  );
+  const semHorario = useMemo(
+    () =>
+      tarefasComHorario
+        ? faltaAgendar(candidatas, tarefasComHorario, hojeISO)
+        : [],
+    [candidatas, tarefasComHorario, hojeISO],
+  );
+  const [verTodasSemHorario, setVerTodasSemHorario] = useState(false);
 
   /**
    * A semana do prazo agrupa; a pontuação só ordena dentro do grupo. Antes a
@@ -464,7 +488,7 @@ export default function WeeklyPlanningPage() {
         esforco: task?.esforco,
         duracaoMinutos: block.duracao_minutos,
         concluido,
-        podeConcluir: !concluido,
+        podeConcluir: true,
       };
     }),
     ...(actions ?? [])
@@ -525,7 +549,18 @@ export default function WeeklyPlanningPage() {
       if (item.origem === "plano") {
         const block = agendamentos.find((b) => b.id === item.id);
         const task = block ? tarefaGradePorId.get(block.tarefa_id) : undefined;
-        if (!block || !task || item.concluido) return;
+        if (!block || !task) return;
+        if (item.concluido) {
+          await desfazerExecucao.mutateAsync({
+            tarefaId: block.tarefa_id,
+            agendamentoId: block.id,
+          });
+          if (task.frequencia === "unica" && task.concluida) {
+            await toggleTarefa.mutateAsync({ id: block.tarefa_id, concluida: false });
+          }
+          toast.success("Tarefa desmarcada.");
+          return;
+        }
         await registrarExecucao.mutateAsync({
           tarefaId: block.tarefa_id,
           agendamentoId: block.id,
@@ -948,83 +983,74 @@ export default function WeeklyPlanningPage() {
               </div>
             </section>
 
-            {tasks.length > 0 && (
-              <div>
+            {tarefasComHorario && tasks.length > 0 && (
+              <section>
                 <h2 className="semana-title text-[17px] leading-tight">
-                  Comece por estas
+                  Falta agendar{semHorario.length > 0 && ` (${semHorario.length})`}
                 </h2>
                 <p className="mt-1 text-[12px] text-[#66666D]">
-                  As 3 ações de maior impacto e menor esforço agora.
+                  {semHorario.length > 0
+                    ? "Ações que ainda não têm dia e hora. Prazo mais próximo primeiro."
+                    : "Tudo já tem dia e hora."}
                 </p>
-                <div className="mt-3 space-y-2.5">
-                  {tasks.slice(0, 3).map((task) => {
-                    const escolhida = state.acoesIds.includes(task.id);
-                    const prioridadeMaxima =
-                      task.impacto >= 6 && task.esforco <= 5;
-                    return (
-                      <article
-                        key={`top-${task.id}`}
-                        className={`semana-card-soft flex flex-wrap items-center gap-4 px-[18px] py-3.5 ${
-                          prioridadeMaxima ? "semana-prioridade" : ""
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] [&>svg]:h-4 [&>svg]:w-4 bg-[rgba(122,92,77,0.13)] text-[#76574A]"
+                {semHorario.length > 0 && (
+                  <ul className="mt-2 space-y-1.5">
+                    {(verTodasSemHorario ? semHorario : semHorario.slice(0, 3)).map(
+                      (task) => (
+                        <li
+                          key={`falta-${task.id}`}
+                          className="semana-card-soft flex flex-wrap items-center gap-3 px-3.5 py-2.5"
                         >
-                          <Target className="h-[22px] w-[22px]" strokeWidth={1.7} />
-                        </span>
-                        <div className="min-w-[180px] flex-1">
-                          <div className="text-[13px] font-bold leading-snug">
-                            {task.descricao}
+                          <div className="min-w-[180px] flex-1">
+                            <div className="text-[12px] font-bold leading-snug">
+                              {task.descricao}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[#4A4A50]">
+                              <span>
+                                {task.area} · {task.plano}
+                                {task.prazo &&
+                                  ` · prazo ${new Date(`${task.prazo}T12:00:00`).toLocaleDateString("pt-BR")}`}
+                              </span>
+                              {task.impacto >= 6 && task.esforco <= 5 && (
+                                <SeloPrioridadeMaxima />
+                              )}
+                            </div>
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-[#4A4A50]">
-                            <span>
-                              {task.area} · {task.plano}
-                            </span>
-                            {prioridadeMaxima && <SeloPrioridadeMaxima />}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-3">
-                          <span className="text-center">
-                            <span className="semana-mono block text-[10px] uppercase tracking-[0.12em] text-[#66666D]">
-                              Impacto
-                            </span>
-                            <span className="semana-mono mt-1 block text-[16px] leading-none text-[#76574A]">
-                              {task.impacto}
-                            </span>
-                          </span>
-                          <span className="text-center">
-                            <span className="semana-mono block text-[10px] uppercase tracking-[0.12em] text-[#66666D]">
-                              Esforço
-                            </span>
-                            <span className="semana-mono mt-1 block text-[16px] leading-none text-[#76574A]">
-                              {task.esforco}
-                            </span>
-                          </span>
-                          <span className="flex min-h-11 sm:h-auto sm:min-h-9 flex-col items-center gap-1.5">
-                            <span className="semana-mono text-[10px] uppercase tracking-[0.12em] text-[#66666D]">
-                              Entrar na semana
-                            </span>
-                            <Switch
-                              checked={escolhida}
-                              onCheckedChange={() => toggleAcao(task.id)}
-                              aria-label={`Entrar na semana: ${task.descricao}`}
-                              className="semana-switch h-7 w-12 [&>span]:h-6 [&>span]:w-6 [&>span]:data-[state=checked]:translate-x-5"
-                            />
-                          </span>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-11 sm:h-auto sm:min-h-9 shrink-0 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white px-3 text-[12px] font-bold text-[#1C1C1E] hover:bg-[#F7ECE5]"
+                            onClick={() =>
+                              task.origem === "avulsa"
+                                ? setAgendarAvulsa(task.action)
+                                : setAgendarPlano({ task })
+                            }
+                          >
+                            <CalendarClock className="mr-1.5 h-3.5 w-3.5" />
+                            Agendar
+                          </Button>
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                )}
+                {semHorario.length > 3 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="mt-1 min-h-11 px-2 text-[12px] font-bold text-[#76574A] hover:bg-[#F7ECE5] hover:text-[#76574A] sm:h-auto sm:min-h-9"
+                    onClick={() => setVerTodasSemHorario((v) => !v)}
+                  >
+                    {verTodasSemHorario ? "Mostrar só 3" : `Ver todas as ${semHorario.length}`}
+                  </Button>
+                )}
+              </section>
             )}
 
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
             <Panel
               icon={<Target className="h-5 w-5" strokeWidth={1.7} />}
-              title="Ou escolha na lista completa"
+              title="Escolha o que entra na semana"
               subtitle="Ative o que entra na semana. Alto impacto e baixo esforço primeiro."
             >
               <div className="mb-4 rounded-xl border bg-card p-4">
@@ -1241,17 +1267,26 @@ export default function WeeklyPlanningPage() {
                   : "Reserve o horário dela na lista abaixo. Sem bloco no calendário, a confirmação fica bloqueada."}
               </p>
             </section>
+            <Panel
+              icon={<CalendarDays className="h-5 w-5" strokeWidth={1.7} />}
+              title="Grade da semana"
+              subtitle="O espaço em branco é o seu tempo livre. Toque em um bloco para ver o que tem dentro."
+            >
+              <GradeSemana
+                dias={weekDays}
+                blocos={busyBlocks}
+                limiteDiario={Math.round(minutosPlanejaveisSemana / 7)}
+                onConcluirItem={(item) => void concluirItemGrade(item)}
+              />
+            </Panel>
+
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
               <Panel
-                icon={<CalendarDays className="h-5 w-5" strokeWidth={1.7} />}
-                title="Grade da semana"
-                subtitle="Bloco por cima no dia e no horário dele, sem cobrir o vizinho. Dia sem bloco aparece livre."
+                icon={<ClipboardCheck className="h-5 w-5" strokeWidth={1.7} />}
+                title="Sua semana já está cheia?"
+                subtitle={`Tempo planejado entre ${weekLabel(weekDays[0], weekDays[6])}.`}
               >
-                <GradeSemana
-                  dias={weekDays}
-                  blocos={busyBlocks}
-                  onConcluirItem={(item) => void concluirItemGrade(item)}
-                />
+                <CapacidadeSemana inicioSemana={weekStartISO} />
               </Panel>
               <FilaSemanaPanel
                 tarefas={selectedTasks}
@@ -1260,14 +1295,6 @@ export default function WeeklyPlanningPage() {
                 dentroDos70={dentroDos70}
               />
             </div>
-
-            <Panel
-              icon={<ClipboardCheck className="h-5 w-5" strokeWidth={1.7} />}
-              title="Sua semana já está cheia?"
-              subtitle={`Tempo planejado entre ${weekLabel(weekDays[0], weekDays[6])}.`}
-            >
-              <CapacidadeSemana inicioSemana={weekStartISO} />
-            </Panel>
 
             <Panel
               icon={<CalendarClock className="h-5 w-5" strokeWidth={1.7} />}
