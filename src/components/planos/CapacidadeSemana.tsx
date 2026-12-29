@@ -7,6 +7,7 @@ import { useGoogleBusyBlocks } from "@/hooks/useGoogleCalendar";
 import { useAppSettings } from "@/hooks/useAppSettings";
 import { capacidadeDoDia, formatTotalHoras, totalSemana } from "@/lib/agenda";
 import { capacidadePlanejavel } from "@/lib/capacidade";
+import { ehBloqueio } from "@/lib/bloqueio";
 
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -47,7 +48,7 @@ export function CapacidadeSemana({ inicioSemana }: { inicioSemana?: string }) {
 
   const minutosCompromissos = (data: string) =>
     compromissos
-      .filter((compromisso) => compromisso.data === data)
+      .filter((compromisso) => compromisso.data === data && !ehBloqueio(compromisso))
       .reduce((total, compromisso) => {
         const [hi, mi] = compromisso.hora_inicio.split(":").map(Number);
         const [hf, mf] = compromisso.hora_fim.split(":").map(Number);

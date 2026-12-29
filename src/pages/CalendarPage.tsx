@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Lock,
   Plus,
   BriefcaseBusiness,
 } from "lucide-react";
@@ -42,6 +43,8 @@ import {
   useToggleAction,
   type ActionItem,
 } from "@/hooks/useActions";
+import { ehBloqueio } from "@/lib/bloqueio";
+import { BloquearHorarioModal } from "@/components/calendar/BloquearHorarioModal";
 import { useFaltaAgendar } from "@/hooks/useFaltaAgendar";
 import { NovoCompromissoModal } from "@/components/calendar/NovoCompromissoModal";
 import { HourlyCalendarGrid } from "@/components/calendar/HourlyCalendarGrid";
@@ -129,6 +132,7 @@ export default function CalendarPage() {
   const [novoOpen, setNovoOpen] = useState(false);
   const [compromissoOpen, setCompromissoOpen] = useState(false);
   const [compromissoData, setCompromissoData] = useState<string>();
+  const [bloquearOpen, setBloquearOpen] = useState(false);
   const concluirOcorrencia = useConcluirOcorrencia();
   const remarcarCompromisso = useRemarcarDaquiEmDiante();
   const days = useMemo(
@@ -306,7 +310,7 @@ export default function CalendarPage() {
           month: "long",
         })
       : `${primeiroDia.getMonth() === ultimoDia.getMonth() ? primeiroDia.getDate() : dataLonga(primeiroDia)} a ${dataLonga(ultimoDia)}`;
-  const minutosCompromissos = compromissosDaSemana.reduce((total, c) => {
+  const minutosCompromissos = compromissosDaSemana.filter((c) => !ehBloqueio(c)).reduce((total, c) => {
     const [hi, mi] = c.hora_inicio.split(":").map(Number);
     const [hf, mf] = c.hora_fim.split(":").map(Number);
     return total + (hf * 60 + mf - hi * 60 - mi);
@@ -527,6 +531,14 @@ export default function CalendarPage() {
               Novo compromisso
             </Button>
             <Button
+              variant="outline"
+              className={`${BOTAO_NEUTRO} px-3`}
+              onClick={() => setBloquearOpen(true)}
+            >
+              <Lock className="mr-1.5 h-4 w-4" />
+              Bloquear horário
+            </Button>
+            <Button
               onClick={() => setNovoOpen(true)}
               className="calendario-primary h-11 rounded-[10px] px-3 text-[12px] font-bold sm:h-9"
             >
@@ -683,6 +695,11 @@ export default function CalendarPage() {
         )}
 
         <NovoPlanoModal open={novoOpen} onOpenChange={setNovoOpen} />
+        <BloquearHorarioModal
+          open={bloquearOpen}
+          onOpenChange={setBloquearOpen}
+          dataInicial={iso(days[0])}
+        />
         <NovoCompromissoModal
           open={compromissoOpen}
           onOpenChange={setCompromissoOpen}

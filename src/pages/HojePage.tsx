@@ -781,7 +781,7 @@ export default function HojePage() {
             prioridade do dia
           </span>
         )}
-        {bloco.tipo === "google" && <span>Google Agenda</span>}
+        {bloco.tipo === "google" && <span>{bloco.detalhe}</span>}
       </span>
     );
   };

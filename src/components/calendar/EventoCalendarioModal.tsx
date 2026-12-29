@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CalendarClock, CalendarX2, Repeat2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { ehBloqueio } from "@/lib/bloqueio";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +18,7 @@ import {
 import { useScheduleAction, type ActionItem } from "@/hooks/useActions";
 import {
   useExcluirCompromisso,
+  useTirarDiaDoCompromisso,
   useRemarcarDaquiEmDiante,
   type Compromisso,
 } from "@/hooks/useCompromissos";
@@ -74,8 +76,10 @@ export function EventoCalendarioModal({
   const updateTarefa = useUpdateTarefa();
   const scheduleAction = useScheduleAction();
   const excluirCompromisso = useExcluirCompromisso();
+  const tirarDia = useTirarDiaDoCompromisso();
   const remarcar = useRemarcarDaquiEmDiante();
   const pending =
+    tirarDia.isPending ||
     cancelarOcorrencia.isPending ||
     removerAgendamento.isPending ||
     updateTarefa.isPending ||
@@ -399,9 +403,26 @@ export function EventoCalendarioModal({
 
               {evento.compromisso.recorrencia !== "nenhuma" && !editando && (
                 <p className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-                  Este compromisso é recorrente. A exclusão removerá toda a
-                  série.
+                  Repete toda semana ou todo mês. Tire só este dia ou exclua a
+                  série inteira.
                 </p>
+              )}
+              {evento.compromisso.recorrencia !== "nenhuma" && !editando && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-start"
+                  disabled={pending}
+                  onClick={() =>
+                    executar(
+                      () => tirarDia.mutateAsync(evento.compromisso),
+                      "Tirado só deste dia",
+                    )
+                  }
+                >
+                  <CalendarX2 className="mr-2 h-4 w-4" />
+                  {ehBloqueio(evento.compromisso) ? "Liberar só neste dia" : "Tirar só deste dia"}
+                </Button>
               )}
               <Button
                 type="button"
@@ -412,14 +433,18 @@ export function EventoCalendarioModal({
                   executar(
                     () => excluirCompromisso.mutateAsync(evento.compromisso.id),
                     evento.compromisso.recorrencia === "nenhuma"
-                      ? "Compromisso excluído"
+                      ? ehBloqueio(evento.compromisso)
+                        ? "Horário liberado"
+                        : "Compromisso excluído"
                       : "Série de compromissos excluída",
                   )
                 }
               >
                 <Trash2 className="mr-2 h-4 w-4" />
                 {evento.compromisso.recorrencia === "nenhuma"
-                  ? "Excluir compromisso"
+                  ? ehBloqueio(evento.compromisso)
+                    ? "Desbloquear horário"
+                    : "Excluir compromisso"
                   : "Excluir toda a série"}
               </Button>
             </>

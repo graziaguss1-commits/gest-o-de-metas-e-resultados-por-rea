@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { agendarSyncGoogle } from "@/lib/googleSync";
 import { planejarEdicaoDeSerie } from "@/lib/edicaoDeSerie";
+import { AREA_BLOQUEIO, ehBloqueio } from "@/lib/bloqueio";
 
 import { proximaOcorrencia } from "../../supabase/functions/_shared/recorrencia";
 
@@ -227,6 +228,79 @@ export function useCriarCompromisso() {
   });
 }
 
+/**
+ * Reserva um horário, uma série por dia da semana escolhido.
+ *
+ * `concluido: true` na série é o que cala o lembrete do WhatsApp, que pula
+ * compromisso concluído: assim não foi preciso mudar a função do servidor.
+ */
+export function useBloquearHorario() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      nome,
+      datas,
+      inicio,
+      fim,
+      repetirAte,
+    }: {
+      nome: string;
+      datas: string[];
+      inicio: string;
+      fim: string;
+      repetirAte: string | null;
+    }) => {
+      const { data: user } = await supabase.auth.getUser();
+      const uid = user.user?.id;
+      if (!uid) throw new Error("Sessão expirada. Faça login novamente.");
+      const { error } = await supabase.from("compromissos").insert(
+        datas.map((data) => ({
+          titulo: nome,
+          data,
+          hora_inicio: inicio,
+          hora_fim: fim,
+          area: AREA_BLOQUEIO,
+          concluido: true,
+          recorrencia: repetirAte ? "semanal" : "nenhuma",
+          recorrencia_fim: repetirAte,
+          criado_por: uid,
+        })) as never,
+      );
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      agendarSyncGoogle();
+      return qc.invalidateQueries({ queryKey: KEY });
+    },
+  });
+}
+
+/** Tira UM dia da série, sem mexer nos outros. */
+export function useTirarDiaDoCompromisso() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (compromisso: ChaveOcorrencia) => {
+      const { data: user } = await supabase.auth.getUser();
+      const uid = user.user?.id;
+      if (!uid) throw new Error("Sessão expirada. Faça login novamente.");
+      const { error } = await supabase.from("compromisso_ocorrencias").upsert(
+        {
+          user_id: uid,
+          compromisso_id: compromisso.serie_id,
+          data_original: compromisso.data_original,
+          cancelado: true,
+        },
+        { onConflict: "user_id,compromisso_id,data_original" },
+      );
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      agendarSyncGoogle();
+      return qc.invalidateQueries({ queryKey: KEY });
+    },
+  });
+}
+
 export type ChaveOcorrencia = Pick<Compromisso, "serie_id" | "data_original">;
 
 /**
@@ -315,6 +389,8 @@ export function useRemarcarDaquiEmDiante() {
         recorrencia: base.recorrencia,
         recorrencia_fim: base.recorrencia_fim,
         criado_por: user.user?.id ?? null,
+        // Bloqueio nasce concluido para o WhatsApp nao lembrar dele.
+        ...(ehBloqueio(base) ? { concluido: true } : {}),
         ...novosValores,
       } as never);
       if (erroInsert) throw erroInsert;

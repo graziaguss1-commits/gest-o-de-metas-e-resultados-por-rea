@@ -146,7 +146,7 @@ export type BlocoGradeSemana = {
   titulo: string;
   tipo: "acao" | "compromisso";
   /** Origem para concluir pelo painel, sem banco novo. */
-  origem?: "plano" | "avulsa" | "compromisso" | "google";
+  origem?: "plano" | "avulsa" | "compromisso" | "bloqueio" | "google";
   plano?: string | null;
   ordem?: number | null;
   impacto?: number | null;
@@ -169,7 +169,7 @@ const NOMES_DIAS = [
 const PX_POR_HORA = 48;
 
 type BlocoDaSemana = BlocoSelecionado &
-  PosicaoNaGrade & { tipo: "tarefas" | "compromisso" | "google" };
+  PosicaoNaGrade & { tipo: "tarefas" | "compromisso" | "bloqueio" | "google" };
 
 const horaCurta = (hora: string) => {
   const [h, m] = hora.split(":");
@@ -239,7 +239,10 @@ export function GradeSemana({
           .forEach((bloco) =>
             lista.push({
               ...base,
-              tipo: bloco.origem === "google" ? "google" : "compromisso",
+              tipo:
+                bloco.origem === "google" || bloco.origem === "bloqueio"
+                  ? bloco.origem
+                  : "compromisso",
               chave: `${bloco.origem}:${bloco.id}`,
               inicio: bloco.inicio,
               fim: bloco.fim,
@@ -262,7 +265,7 @@ export function GradeSemana({
           data,
           dia,
           nome: NOMES_DIAS[indice],
-          minutos: doDia.reduce(
+          minutos: doDia.filter((item) => item.origem !== "bloqueio").reduce(
             (total, item) =>
               total + horarioEmMinutos(item.fim) - horarioEmMinutos(item.inicio),
             0,
@@ -306,6 +309,8 @@ export function GradeSemana({
       : `${
           bloco.tipo === "compromisso"
             ? "bg-[#DFE8DF] text-[#22422F]"
+            : bloco.tipo === "bloqueio"
+              ? "text-[#4A4A50] bg-[repeating-linear-gradient(135deg,#E4E4E7_0_6px,#EDEDEF_6px_12px)]"
             : bloco.tipo === "google"
               ? "border-dashed bg-[#F7F7F8] text-[#55555C]"
               : "bg-[#EEF0F4] text-[#1C1C1E]"
@@ -337,6 +342,10 @@ export function GradeSemana({
         <span className="flex items-center gap-1.5">
           <span aria-hidden="true" className="h-3 w-3 rounded-[4px] border-2 border-[#A1262C]" />
           Choque de horário
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-3 w-3 rounded-[4px] border border-[rgba(20,20,24,0.15)] bg-[#E4E4E7]" />
+          Bloqueado
         </span>
         <span>
           <strong className="text-[#A1262C]">Total em vermelho</strong>: passa de{" "}

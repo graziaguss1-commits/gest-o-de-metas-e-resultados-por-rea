@@ -13,6 +13,7 @@ import {
   Sparkles,
   Target,
 } from "lucide-react";
+import { ehBloqueio } from "@/lib/bloqueio";
 import { useFaltaAgendar } from "@/hooks/useFaltaAgendar";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -505,12 +506,12 @@ export default function WeeklyPlanningPage() {
       fim: hhmm(commitment.hora_fim),
       titulo: commitment.titulo,
       tipo: "compromisso" as const,
-      origem: "compromisso" as const,
+      origem: ehBloqueio(commitment) ? ("bloqueio" as const) : ("compromisso" as const),
       duracaoMinutos:
         horarioEmMinutos(hhmm(commitment.hora_fim)) -
         horarioEmMinutos(hhmm(commitment.hora_inicio)),
-      concluido: commitment.concluido,
-      podeConcluir: true,
+      concluido: !ehBloqueio(commitment) && commitment.concluido,
+      podeConcluir: !ehBloqueio(commitment),
     })),
     // Privacidade: do Google só importamos o intervalo ocupado, sem títulos.
     ...googleBusy.map((block) => ({
