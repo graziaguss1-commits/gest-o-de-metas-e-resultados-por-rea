@@ -160,7 +160,8 @@
   .calendario-primary:hover { filter: brightness(1.04); }
   .calendario-primary:disabled { box-shadow: none; }
   .calendario-segmented { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: #FFFFFF; border: 1px solid rgba(20,20,24,.09); }
-  .calendario-segmented button { min-height: 44px; border-radius: 9px; box-shadow: none; }
+  .calendario-segmented button { min-height: 36px; border-radius: 9px; box-shadow: none; }
+  @media (min-width: 640px) { .calendario-segmented button { min-height: 28px; } }
   .calendario-segmented button[data-active='true'] { background: #7A5C4D; color: #FFFFFF; }
   .calendario-segmented button[data-active='false'] { background: transparent; color: #1C1C1E; }
   .calendario-segmented button[data-active='false']:hover { background: #F7ECE5; }
