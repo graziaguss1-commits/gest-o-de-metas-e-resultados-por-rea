@@ -810,7 +810,7 @@ export default function HojePage() {
             aria-expanded={aberto}
             onClick={() => setBlocoAberto(aberto ? null : bloco.id)}
           >
-            <span className={`block text-[14px] font-bold leading-snug ${bloco.concluido ? "text-[#66666D] line-through" : "text-[#1C1C1E]"}`}>
+            <span className={`block text-[13px] font-bold leading-snug ${bloco.concluido ? "text-[#66666D] line-through" : "text-[#1C1C1E]"}`}>
               {bloco.titulo}
             </span>
             {metaDoBloco(bloco)}
@@ -852,7 +852,7 @@ export default function HojePage() {
             <Icone className="h-[22px] w-[22px]" strokeWidth={1.7} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className={`text-[14px] font-bold leading-snug ${tudoFeito ? "text-[#66666D] line-through" : "text-[#1C1C1E]"}`}>
+            <div className={`text-[13px] font-bold leading-snug ${tudoFeito ? "text-[#66666D] line-through" : "text-[#1C1C1E]"}`}>
               Bloco das {rotuloCurtoJanela(grupo.inicio, grupo.fimJanela)}
             </div>
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#66666D]">
@@ -886,7 +886,7 @@ export default function HojePage() {
                     aria-expanded={aberto}
                     onClick={() => setBlocoAberto(aberto ? null : bloco.id)}
                   >
-                    <span className={`block text-[13px] leading-snug ${bloco.concluido ? "text-[#66666D] line-through" : "text-[#29292D]"}`}>
+                    <span className={`block text-[12px] leading-snug ${bloco.concluido ? "text-[#66666D] line-through" : "text-[#29292D]"}`}>
                       {bloco.titulo}
                     </span>
                     {(ehTop || bloco.area) && (
@@ -964,7 +964,7 @@ export default function HojePage() {
             <div className="hoje-mono text-[11px] tracking-[0.14em] text-[#76574A]">
               {diaSemana} · {diaMes} · SEMANA {semanaDoAno}
             </div>
-            <h1 className="hoje-title mt-1.5 text-[42px] leading-none sm:text-[56px]">Hoje</h1>
+            <h1 className="hoje-title mt-1.5 text-[28px] leading-none sm:text-[32px]">Hoje</h1>
           </div>
           <div
             className="hoje-card px-4 py-3 text-right"
@@ -973,7 +973,7 @@ export default function HojePage() {
             <div className="hoje-mono text-[10px] uppercase tracking-[0.14em] text-[#66666D]">
               Cumprimento da agenda da semana
             </div>
-            <div className="hoje-title mt-1 text-[26px] leading-none">
+            <div className="hoje-title mt-1 text-[19px] leading-none">
               {isLoading || metrica.pct == null ? "0%" : `${metrica.pct}%`}
             </div>
             <div className="mt-1 text-[10px] text-[#66666D]">
@@ -997,7 +997,7 @@ export default function HojePage() {
               />
             </span>
             <div className="min-w-[200px] flex-1">
-              <h2 className="text-[15px] font-bold">Prioridade do dia</h2>
+              <h2 className="text-[13px] font-bold">Prioridade do dia</h2>
               <p className="mt-0.5 text-[12px] text-[#66666D]">
                 Uma escolha só, feita na manhã do dia. Pode deixar em branco.
               </p>
@@ -1014,7 +1014,7 @@ export default function HojePage() {
                 onChange={(event) =>
                   escolherPrioridadeNoSeletor(event.target.value)
                 }
-                className="min-h-11 w-full rounded-[12px] border border-[rgba(20,20,24,0.16)] bg-white px-3 text-[14px] text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#7A5C4D] disabled:opacity-60"
+                className="min-h-11 w-full rounded-[12px] border border-[rgba(20,20,24,0.16)] bg-white px-3 text-[13px] text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#7A5C4D] disabled:opacity-60"
               >
                 <option value="">Sem prioridade definida</option>
                 {opcoesPrioridade.map(({ referencia, bloco }) => (
@@ -1048,7 +1048,7 @@ export default function HojePage() {
           ) : (
             <div className="hoje-card border-dashed p-6 text-center">
               <CheckCircle2 className="mx-auto h-6 w-6 text-[#3D7A4C]" strokeWidth={1.7} />
-              <p className="mt-2 text-[13px] font-semibold">
+              <p className="mt-2 text-[12px] font-semibold">
                 {blocosHoje.length ? "Tudo feito por hoje." : "Tarefa-mestra de hoje ainda não definida."}
               </p>
               {!blocosHoje.length && (
@@ -1068,7 +1068,7 @@ export default function HojePage() {
         <div className="mt-7 flex flex-wrap items-start gap-7">
           <section aria-label="Agenda de hoje" className="min-w-0 flex-[999_1_520px]">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 pl-[76px] sm:pl-[84px]">
-              <h2 className="text-[13px] font-bold text-[#1C1C1E]">Agenda de hoje</h2>
+              <h2 className="text-[12px] font-bold text-[#1C1C1E]">Agenda de hoje</h2>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] text-[#66666D]">
                 {areasDoDia.map(({ area, cor }) => (
                   <span key={area} className="flex items-center gap-1.5">
@@ -1091,7 +1091,7 @@ export default function HojePage() {
                 {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[76px] w-full rounded-[16px]" />)}
               </div>
             ) : blocosDoDia.length === 0 ? (
-              <p className="hoje-card ml-[76px] py-8 text-center text-[13px] text-[#66666D] sm:ml-[84px]">
+              <p className="hoje-card ml-[76px] py-8 text-center text-[12px] text-[#66666D] sm:ml-[84px]">
                 Sem blocos hoje.
               </p>
             ) : (
@@ -1150,7 +1150,7 @@ export default function HojePage() {
                 }}
               >
                 <div className="flex h-[146px] w-[146px] flex-col items-center justify-center rounded-full bg-white">
-                  <div className="hoje-title text-[37px] leading-none">{progressoDia.pct}%</div>
+                  <div className="hoje-title text-[26px] leading-none">{progressoDia.pct}%</div>
                   <div className="mt-1 text-[11px] text-[#66666D]">
                     {progressoDia.feitos} de {progressoDia.total} tarefas
                   </div>
@@ -1158,11 +1158,11 @@ export default function HojePage() {
               </div>
               <div className="flex w-full justify-between border-t border-[rgba(20,20,24,0.09)] pt-3.5">
                 <div>
-                  <div className="hoje-mono text-[16px]">{formatarDuracao(progressoDia.minutos)}</div>
+                  <div className="hoje-mono text-[13px]">{formatarDuracao(progressoDia.minutos)}</div>
                   <div className="text-[11px] text-[#66666D]">em tarefas</div>
                 </div>
                 <div className="text-right">
-                  <div className="hoje-mono text-[16px] text-[#76574A]">{formatarDuracao(progressoDia.faltam)}</div>
+                  <div className="hoje-mono text-[13px] text-[#76574A]">{formatarDuracao(progressoDia.faltam)}</div>
                   <div className="text-[11px] text-[#66666D]">faltam</div>
                 </div>
               </div>
@@ -1172,7 +1172,7 @@ export default function HojePage() {
               <div className="hoje-mono text-[10px] uppercase tracking-[0.18em] text-[#76574A]">
                 Foco do dia
               </div>
-              <div className="hoje-title mt-2.5 text-[21px] leading-[1.3]">
+              <div className="hoje-title mt-2.5 text-[16px] leading-[1.3]">
                 {prioridade
                   ? prioridade.bloco.titulo
                   : blocosHoje.length
@@ -1192,7 +1192,7 @@ export default function HojePage() {
                 Tempo por área
               </div>
               {tempoPorArea.length === 0 ? (
-                <p className="text-[13px] text-[#66666D]">Sem blocos hoje.</p>
+                <p className="text-[12px] text-[#66666D]">Sem blocos hoje.</p>
               ) : (
                 tempoPorArea.map(({ area, minutos, largura }) => (
                   <div key={area}>
@@ -1254,7 +1254,7 @@ function PrioridadeCard({
         {ehTop ? "Tarefa-mestra do dia" : "Sugestão de tarefa-mestra"}
       </div>
       <p className="mt-1 text-[11px] text-[#66666D]">Uma prioridade por dia. Faça esta primeiro.</p>
-      <h2 className="hoje-title mt-1 text-[21px] leading-tight">{bloco.titulo}</h2>
+      <h2 className="hoje-title mt-1 text-[16px] leading-tight">{bloco.titulo}</h2>
       <p className="hoje-mono mt-1 text-[11px] text-[#66666D]">{bloco.inicio} às {bloco.fim} · {bloco.detalhe}</p>
 
       {iniciado && (
@@ -1262,11 +1262,11 @@ function PrioridadeCard({
           <div className="flex items-end justify-between gap-4 tabular-nums">
             <div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Já passou</div>
-              <div className="hoje-title text-[26px]">{formatCronometro(decorrido)}</div>
+              <div className="hoje-title text-[19px]">{formatCronometro(decorrido)}</div>
             </div>
             <div className="text-right">
               <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{restante >= 0 ? "Falta para o fim do bloco" : "Passou do bloco"}</div>
-              <div className={`hoje-title text-[26px] ${restante < 0 ? "text-[#76574A]" : ""}`}>{formatCronometro(Math.abs(restante))}</div>
+              <div className={`hoje-title text-[19px] ${restante < 0 ? "text-[#76574A]" : ""}`}>{formatCronometro(Math.abs(restante))}</div>
             </div>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
@@ -1280,13 +1280,13 @@ function PrioridadeCard({
           {bloco.primeiroPasso && (
             <div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-[#76574A]">Primeiro passo (2 min)</div>
-              <p className="text-[13px] font-medium">{bloco.primeiroPasso}</p>
+              <p className="text-[12px] font-medium">{bloco.primeiroPasso}</p>
             </div>
           )}
           {bloco.versaoMinima && (
             <div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Versão mínima aceitável</div>
-              <p className="text-[13px] font-medium">{bloco.versaoMinima}</p>
+              <p className="text-[12px] font-medium">{bloco.versaoMinima}</p>
             </div>
           )}
         </div>
