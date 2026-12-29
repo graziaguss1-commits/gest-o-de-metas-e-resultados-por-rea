@@ -3,13 +3,10 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   CalendarClock,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
-  Pencil,
   Plus,
-  Trash2,
   BriefcaseBusiness,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -18,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   usePlanos,
+  useDesfazerExecucao,
   useExecucoes,
   useRegistrarExecucao,
   useToggleTarefa,
@@ -45,7 +43,6 @@ import {
 } from "@/hooks/useActions";
 import { NovoCompromissoModal } from "@/components/calendar/NovoCompromissoModal";
 import { HourlyCalendarGrid } from "@/components/calendar/HourlyCalendarGrid";
-import { TaskTimerButton } from "@/components/calendar/TaskTimerButton";
 import {
   EventoCalendarioModal,
   type EventoCalendarioSelecionado,
@@ -54,20 +51,19 @@ import { NovoPlanoModal } from "@/components/planos/NovoPlanoModal";
 import { AgendarAcaoModal } from "@/components/planos/AgendarAcaoModal";
 import { AgendarAcaoAvulsaModal } from "@/components/actions/AgendarAcaoAvulsaModal";
 import {
-  capacidadeDoDia,
-  comparativoTempo,
   configuracaoRecorrenciaCompleta,
   diasRecorrenciaPersistida,
   execucoesEsperadasNaSemana,
   formatCronometro,
   formatTotalHoras,
   hhmm,
-  horaFim,
+  horarioEmMinutos,
   minutosReaisDoCronometro,
   segundosDoCronometro,
   totalSemana,
 } from "@/lib/agenda";
 import { getFrequencia, quantidadePorExecucao } from "@/lib/execucao";
+import { capacidadePlanejavel } from "@/lib/capacidade";
 import type { Tarefa } from "@/lib/metas";
 import {
   useAutoSyncGoogleCalendar,
@@ -104,6 +100,9 @@ const dateFromParam = (value: string | null) => {
   return parsed;
 };
 
+const BOTAO_NEUTRO =
+  "h-11 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white text-[12px] font-bold text-[#1C1C1E] hover:bg-[#F7ECE5] sm:h-9";
+
 export default function CalendarPage() {
   const [searchParams] = useSearchParams();
   const requestedWeek = searchParams.get("semana");
@@ -114,6 +113,7 @@ export default function CalendarPage() {
   const { data: actions = [], isLoading: actionsLoading } = useActions();
   const toggle = useToggleTarefa();
   const registrarExecucao = useRegistrarExecucao();
+  const desfazerExecucao = useDesfazerExecucao();
   const toggleAction = useToggleAction();
   const scheduleAction = useScheduleAction();
   const reagendar = useReagendarTarefa();
@@ -121,11 +121,11 @@ export default function CalendarPage() {
   const finalizarCronometro = useFinalizarCronometroAgendamento();
   const materializar = useMaterializarRecorrencias();
   const [anchor, setAnchor] = useState(() => dateFromParam(requestedWeek));
-  const [calendarSpan, setCalendarSpan] = useState<1 | 3 | 7>(3);
-  const [novoOpen, setNovoOpen] = useState(false);
-  const [calendarView, setCalendarView] = useState<"horas" | "compacto">(
-    "horas",
+  const [calendarSpan, setCalendarSpan] = useState<1 | 3>(() =>
+    // Tres colunas nao cabem no celular sem rolar para o lado.
+    window.innerWidth < 640 ? 1 : 3,
   );
+  const [novoOpen, setNovoOpen] = useState(false);
   const [compromissoOpen, setCompromissoOpen] = useState(false);
   const [compromissoData, setCompromissoData] = useState<string>();
   const concluirOcorrencia = useConcluirOcorrencia();
@@ -178,7 +178,6 @@ export default function CalendarPage() {
   const [eventoSelecionado, setEventoSelecionado] =
     useState<EventoCalendarioSelecionado | null>(null);
 
-  const capacidade = settings?.capacidade_diaria_minutos ?? 480;
   const tasks = useMemo<CalendarTask[]>(
     () =>
       (planos ?? []).flatMap((plano) =>
@@ -202,16 +201,6 @@ export default function CalendarPage() {
           .map((execucao) => [execucao.agendamento_id as string, execucao]),
       ),
     [execucoes],
-  );
-  const realMinutesByActionId = useMemo(
-    () =>
-      new Map(
-        [...execucaoPorAgendamento.entries()].map(([id, execucao]) => [
-          id,
-          execucao.tempo_real_minutos ?? null,
-        ]),
-      ),
-    [execucaoPorAgendamento],
   );
   const inicioSemana = iso(weekDays[0]);
   const fimSemana = iso(weekDays[6]);
@@ -291,15 +280,6 @@ export default function CalendarPage() {
       action.data_agendada <= fimSemana,
     ),
   );
-  const scheduledStandaloneInRange = actions.filter((action) =>
-    Boolean(
-      action.data_agendada &&
-      action.hora_inicio &&
-      action.duracao_minutos &&
-      action.data_agendada >= queryStart &&
-      action.data_agendada <= queryEnd,
-    ),
-  );
   const standaloneToSchedule = actions.filter(
     (action) =>
       !action.concluida &&
@@ -308,19 +288,18 @@ export default function CalendarPage() {
   const overdue = tasks.filter(
     (task) => !task.concluida && task.prazo && task.prazo < iso(new Date()),
   );
-  const semAgendamento =
-    availableToSchedule.length + standaloneToSchedule.length;
-  // Um dia só não vira intervalo: "02 de nov. — 02 de nov." repetiria a
-  // mesma data dos dois lados do travessão.
+  const dataLonga = (d: Date) =>
+    d.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+  const primeiroDia = days[0];
+  const ultimoDia = days[days.length - 1];
   const periodLabel =
     days.length === 1
-      ? days[0].toLocaleDateString("pt-BR", {
+      ? primeiroDia.toLocaleDateString("pt-BR", {
           weekday: "long",
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
+          day: "numeric",
+          month: "long",
         })
-      : `${days[0].toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })} — ${days[days.length - 1].toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}`;
+      : `${primeiroDia.getMonth() === ultimoDia.getMonth() ? primeiroDia.getDate() : dataLonga(primeiroDia)} a ${dataLonga(ultimoDia)}`;
   const minutosCompromissos = compromissosDaSemana.reduce((total, c) => {
     const [hi, mi] = c.hora_inicio.split(":").map(Number);
     const [hf, mf] = c.hora_fim.split(":").map(Number);
@@ -330,10 +309,26 @@ export default function CalendarPage() {
     (total, action) => total + (action.duracao_minutos ?? 0),
     0,
   );
+  const minutosGoogle = googleBusy
+    .filter((item) => item.data >= inicioSemana && item.data <= fimSemana)
+    .reduce(
+      (total, item) =>
+        total +
+        Math.max(
+          0,
+          horarioEmMinutos(item.hora_fim) - horarioEmMinutos(item.hora_inicio),
+        ),
+      0,
+    );
   const minutosSemana =
     totalSemana(weekDates, agendamentosDaSemana) +
     minutosAvulsos +
-    minutosCompromissos;
+    minutosCompromissos +
+    minutosGoogle;
+  // Mesma regra dos 70% da tela Semana, para as duas nunca discordarem.
+  const limiteSemana =
+    capacidadePlanejavel(settings?.capacidade_diaria_minutos) * 7;
+  const excessoSemana = minutosSemana - limiteSemana;
   const recurrenceSignature = tasks
     .map(
       (task) =>
@@ -375,6 +370,29 @@ export default function CalendarPage() {
     const ultimaData = blocos[blocos.length - 1].data;
     const proxima = iso(addDays(new Date(`${ultimaData}T12:00:00`), 1));
     return proxima <= fimSemana ? proxima : ultimaData;
+  };
+
+  const desmarcarAgendamento = async (agendamentoId: string) => {
+    const agendamento = agendamentos.find((item) => item.id === agendamentoId);
+    if (!agendamento) return;
+    const tarefa = taskById.get(agendamento.tarefa_id);
+    setConcluindoId(agendamentoId);
+    try {
+      await desfazerExecucao.mutateAsync({
+        tarefaId: agendamento.tarefa_id,
+        agendamentoId,
+      });
+      if (tarefa && getFrequencia(tarefa) === "unica" && tarefa.concluida) {
+        await toggle.mutateAsync({ id: tarefa.id, concluida: false });
+      }
+      toast.success("Tarefa desmarcada.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Não foi possível desmarcar.",
+      );
+    } finally {
+      setConcluindoId(null);
+    }
   };
 
   const marcarAgendamentoComoFeito = async (agendamentoId: string) => {
@@ -448,605 +466,168 @@ export default function CalendarPage() {
 
   return (
     <AppShell>
-      <div className="performance-page calendario-premium space-y-5">
-        <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="performance-page calendario-premium space-y-4">
+        <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="calendario-mono mb-2 text-[11px] uppercase tracking-[0.14em] text-[#4A4A50]">Calendário</div>
-            <h1 className="calendario-title text-[42px] leading-none sm:text-[48px]">
+            <div className="calendario-mono text-[11px] uppercase tracking-[0.14em] text-[#4A4A50]">Calendário</div>
+            <h1 className="calendario-title mt-1 text-[22px] leading-tight sm:text-[24px]">
               Meu calendário estratégico
             </h1>
-            <p className="mt-2 text-[13px] text-[#66666D]">
-              Somente suas ações, pendências e compromissos aparecem nesta
-              agenda.
+            <p className="mt-0.5 text-[12px] text-[#55555C] first-letter:uppercase">
+              {periodLabel}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1">
+              <Button
+                size="icon"
+                variant="outline"
+                aria-label="Período anterior"
+                className={`${BOTAO_NEUTRO} w-11 sm:w-9`}
+                onClick={() => setAnchor(addDays(anchor, -calendarSpan))}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                className={`${BOTAO_NEUTRO} px-3`}
+                onClick={() => setAnchor(dateFromParam(null))}
+              >
+                Hoje
+              </Button>
+              <Button
+                size="icon"
+                variant="outline"
+                aria-label="Próximo período"
+                className={`${BOTAO_NEUTRO} w-11 sm:w-9`}
+                onClick={() => setAnchor(addDays(anchor, calendarSpan))}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="calendario-segmented" role="group" aria-label="Período do calendário">
+              {([1, 3] as const).map((dias) => (
+                <button
+                  key={dias}
+                  type="button"
+                  data-active={calendarSpan === dias}
+                  aria-pressed={calendarSpan === dias}
+                  className="px-4 text-[12px] font-bold"
+                  onClick={() => setCalendarSpan(dias)}
+                >
+                  {dias === 1 ? "Dia" : "3 dias"}
+                </button>
+              ))}
+            </div>
             <Button
               variant="outline"
-              className="min-h-11 rounded-[12px] border-[rgba(20,20,24,0.16)] bg-white font-bold text-[#1C1C1E] hover:bg-[#F7ECE5]"
+              className={`${BOTAO_NEUTRO} px-3`}
               onClick={() => {
-                setCompromissoData(iso(new Date()));
+                setCompromissoData(iso(days[0]));
                 setCompromissoOpen(true);
               }}
             >
-              <BriefcaseBusiness className="mr-2 h-4 w-4" />
+              <BriefcaseBusiness className="mr-1.5 h-4 w-4" />
               Novo compromisso
             </Button>
-            <Button onClick={() => setNovoOpen(true)} className="calendario-primary min-h-11 rounded-[12px] font-bold">
-              <Plus className="mr-2 h-4 w-4" />
+            <Button
+              onClick={() => setNovoOpen(true)}
+              className="calendario-primary h-11 rounded-[10px] px-3 text-[12px] font-bold sm:h-9"
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
               Novo plano
             </Button>
           </div>
         </header>
 
-        <section className="grid gap-3 sm:grid-cols-5">
-          <CalendarMetric
-            label="Ações agendadas"
-            value={String(
-              agendamentosDaSemana.length + scheduledStandalone.length,
-            )}
-            tone="primary"
-          />
-          <CalendarMetric
-            label="Compromissos"
-            value={String(compromissosDaSemana.length)}
-            tone="primary"
-          />
-          <CalendarMetric
-            label="Tempo planejado na semana"
-            value={formatTotalHoras(minutosSemana)}
-            tone="accent"
-          />
-          <CalendarMetric
-            label="Atrasadas (prazo)"
-            value={String(overdue.length)}
-            tone="red"
-          />
-          <CalendarMetric
-            label="Sem agendamento"
-            value={String(semAgendamento)}
-            tone="accent"
-          />
-        </section>
-
-        <section className="calendario-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="calendario-mono text-[11px] uppercase tracking-[0.14em] text-[#55555C]">
-              {calendarSpan === 1
-                ? "Dia selecionado"
-                : calendarSpan === 3
-                  ? "Período selecionado"
-                  : "Semana selecionada"}
-            </div>
-            <div className="calendario-title mt-1 text-[24px] leading-tight capitalize">
-              {periodLabel}
-            </div>
-            <div className="mt-1 text-[12px] text-[#66666D]">
-              Capacidade diária configurada: {formatTotalHoras(capacidade)}
-            </div>
-          </div>
-          <div className="flex items-center gap-1">
-            <Button
-              size="icon"
-              variant="outline"
-              aria-label="Período anterior"
-              className="h-11 w-11 rounded-[12px] border-[rgba(20,20,24,0.16)] bg-white hover:bg-[#F7ECE5]"
-              onClick={() => setAnchor(addDays(anchor, -calendarSpan))}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              className="min-h-11 rounded-[12px] border-[rgba(20,20,24,0.16)] bg-white font-bold hover:bg-[#F7ECE5]"
-              onClick={() => setAnchor(dateFromParam(null))}
-            >
-              Hoje
-            </Button>
-            <Button
-              size="icon"
-              variant="outline"
-              aria-label="Próximo período"
-              className="h-11 w-11 rounded-[12px] border-[rgba(20,20,24,0.16)] bg-white hover:bg-[#F7ECE5]"
-              onClick={() => setAnchor(addDays(anchor, calendarSpan))}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </section>
-
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <div className="calendario-segmented" role="group" aria-label="Período do calendário">
-            <Button
-              size="sm"
-              variant="ghost"
-              data-active={calendarSpan === 1}
-              aria-pressed={calendarSpan === 1}
-              className="px-5 font-bold"
-              onClick={() => setCalendarSpan(1)}
-            >
-              Dia
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              data-active={calendarSpan === 3}
-              aria-pressed={calendarSpan === 3}
-              className="px-5 font-bold"
-              onClick={() => setCalendarSpan(3)}
-            >
-              3 dias
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              data-active={calendarSpan === 7}
-              aria-pressed={calendarSpan === 7}
-              className="px-5 font-bold"
-              onClick={() => {
-                setCalendarSpan(7);
-                setAnchor(startOfWeek(anchor));
-              }}
-            >
-              Semana
-            </Button>
-          </div>
-          <div className="calendario-segmented" role="group" aria-label="Formato do calendário">
-          <Button
-            size="sm"
-            variant="ghost"
-            data-active={calendarView === "horas"}
-            aria-pressed={calendarView === "horas"}
-            className="px-5 font-bold"
-            onClick={() => setCalendarView("horas")}
-          >
-            Por horário
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            data-active={calendarView === "compacto"}
-            aria-pressed={calendarView === "compacto"}
-            className="px-5 font-bold"
-            onClick={() => setCalendarView("compacto")}
-          >
-            Compacto
-          </Button>
-          </div>
-        </div>
-
-        {calendarView === "horas" && (
-          <HourlyCalendarGrid
-            days={days}
-            agendamentos={agendamentos}
-            acoesAvulsas={actions}
-            compromissos={compromissos}
-            googleBusy={googleBusy}
-            taskById={taskById}
-            completedActionIds={new Set(execucaoPorAgendamento.keys())}
-            realMinutesByActionId={realMinutesByActionId}
-            completingActionId={concluindoId}
-            timerPendingId={timerPendingId}
-            onOpenDay={(data) => {
-              setCompromissoData(data);
-              setCompromissoOpen(true);
-            }}
-            onOpenAction={abrirAcaoDoPlano}
-            onOpenStandaloneAction={abrirAcaoAvulsa}
-            onOpenCommitment={abrirCompromisso}
-            onMarkActionDone={marcarAgendamentoComoFeito}
-            onToggleTimer={alternarTimer}
-            onToggleStandaloneAction={(id, concluida) =>
-              toggleAction.mutate({ id, concluida })
-            }
-            onToggleCommitment={(compromisso, concluido) =>
-              concluirOcorrencia.mutate({ compromisso, concluido })
-            }
-            onMoveAction={(id, data, hora) => {
-              const atual = agendamentos.find((item) => item.id === id);
-              if (atual)
-                reagendar.mutate({
-                  id,
-                  data,
-                  horaInicio: hora,
-                  duracaoMinutos: atual.duracao_minutos,
-                });
-            }}
-            onMoveStandaloneAction={(id, data, hora) => {
-              const action = actions.find((item) => item.id === id);
-              if (action?.duracao_minutos)
-                scheduleAction.mutate({
-                  id,
-                  data,
-                  horaInicio: hora,
-                  duracaoMinutos: action.duracao_minutos,
-                });
-            }}
-            onMoveCommitment={(id, data, hora) => {
-              const atual = compromissos.find((item) => item.id === id);
-              if (!atual) return;
-              const [hi, mi] = atual.hora_inicio.split(":").map(Number);
-              const [hf, mf] = atual.hora_fim.split(":").map(Number);
-              const duracao = hf * 60 + mf - hi * 60 - mi;
-              const [nh, nm] = hora.split(":").map(Number);
-              const fim = nh * 60 + nm + duracao;
-              // Arrastar tambem e edicao: so daqui para frente.
-              remarcarCompromisso.mutate({
-                compromisso: atual,
-                data,
-                hora_inicio: hora,
-                hora_fim: `${String(Math.floor(fim / 60)).padStart(2, "0")}:${String(fim % 60).padStart(2, "0")}`,
-                hoje: iso(new Date()),
-              });
-            }}
-          />
-        )}
-
         <div
-          className={`calendario-card overflow-hidden ${calendarView === "compacto" ? "" : "hidden"}`}
+          className={`rounded-[12px] px-4 py-2.5 text-[12px] leading-relaxed ${excessoSemana > 0 ? "bg-[#FBEAEA] text-[#7D1D22]" : "bg-[#DFE8DF] text-[#22422F]"}`}
         >
-          {isLoading || actionsLoading ? (
-            <Skeleton className="h-[440px] w-full" />
-          ) : (
-            <div
-              className={`grid divide-x overflow-x-auto ${calendarSpan === 1 ? "" : calendarSpan === 3 ? "min-w-[720px]" : "min-w-[1050px]"}`}
-              style={{
-                gridTemplateColumns: `repeat(${days.length}, minmax(${calendarSpan === 1 ? "0" : calendarSpan === 3 ? "220px" : "145px"}, 1fr))`,
-              }}
-            >
-              {days.map((day) => {
-                const dia = iso(day);
-                const blocos = agendamentos
-                  .filter((a) => a.data === dia)
-                  .sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
-                const compromissosDia = compromissos
-                  .filter((c) => c.data === dia)
-                  .sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
-                const avulsasDia = scheduledStandaloneInRange
-                  .filter((action) => action.data_agendada === dia)
-                  .sort((a, b) =>
-                    (a.hora_inicio ?? "").localeCompare(b.hora_inicio ?? ""),
-                  );
-                const semHora = tasks.filter(
-                  (task) =>
-                    task.prazo === dia &&
-                    !agendamentos.some(
-                      (a) => a.tarefa_id === task.id && a.data === dia,
-                    ),
-                );
-                const capBase = capacidadeDoDia(dia, agendamentos, capacidade);
-                const minutosFixos = compromissosDia.reduce((total, c) => {
-                  const [hi, mi] = c.hora_inicio.split(":").map(Number);
-                  const [hf, mf] = c.hora_fim.split(":").map(Number);
-                  return total + (hf * 60 + mf - hi * 60 - mi);
-                }, 0);
-                const minutosAvulsosDia = avulsasDia.reduce(
-                  (total, action) => total + (action.duracao_minutos ?? 0),
-                  0,
-                );
-                const planejadoTotal =
-                  capBase.planejado + minutosAvulsosDia + minutosFixos;
-                const cap = {
-                  ...capBase,
-                  planejado: planejadoTotal,
-                  disponivel: Math.max(0, capacidade - planejadoTotal),
-                  sobrecarga: planejadoTotal > capacidade,
-                };
-                const today = dia === iso(new Date());
-                return (
-                  <div
-                    key={dia}
-                    className={`min-h-[430px] p-3 ${today ? "bg-[#F7ECE5]/70" : ""}`}
-                  >
-                    <div className="mb-3 flex items-center justify-between">
-                      <div>
-                        <div className="calendario-mono text-[10px] uppercase tracking-[0.14em] text-[#66666D]">
-                          {day
-                            .toLocaleDateString("pt-BR", { weekday: "short" })
-                            .replace(".", "")}
-                        </div>
-                        <div
-                          className={`calendario-title text-[24px] leading-tight ${today ? "text-[#76574A]" : ""}`}
-                        >
-                          {day.getDate()}
-                        </div>
-                      </div>
-                      {today && (
-                        <span className="calendario-mono rounded-full bg-[#7A5C4D] px-2 py-0.5 text-[9px] uppercase text-white">
-                          Hoje
-                        </span>
-                      )}
-                    </div>
-
-                    <div
-                      className={`mb-3 rounded-[10px] px-2 py-1.5 text-[11px] ${cap.sobrecarga ? "calendario-alert" : "bg-[#F7F7F8] text-[#66666D]"}`}
-                    >
-                      <div className="font-semibold">
-                        {formatTotalHoras(cap.planejado)} planejadas
-                      </div>
-                      <div>
-                        {cap.sobrecarga
-                          ? `Sobrecarga: ${formatTotalHoras(cap.planejado - cap.capacidade)} acima da capacidade`
-                          : `${formatTotalHoras(cap.disponivel)} disponíveis`}
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      {blocos.length === 0 &&
-                        avulsasDia.length === 0 &&
-                        semHora.length === 0 &&
-                        compromissosDia.length === 0 && (
-                          <button
-                            onClick={() => {
-                              setCompromissoData(dia);
-                              setCompromissoOpen(true);
-                            }}
-                            className="min-h-11 w-full rounded-[10px] border border-dashed border-[rgba(20,20,24,0.20)] p-3 text-center text-[11px] text-[#66666D] hover:border-[#7A5C4D] hover:bg-[#F7ECE5]"
-                          >
-                            Adicionar compromisso
-                          </button>
-                        )}
-                      {compromissosDia.map((c) => (
-                        <div
-                          key={c.id}
-                          className={`rounded-[10px] border border-[rgba(20,20,24,0.08)] bg-[#F3E9E1] p-2.5 ${c.concluido ? "opacity-60" : ""}`}
-                        >
-                          <div className="calendario-mono text-[11px] text-[#76574A]">
-                            {hhmm(c.hora_inicio)}–{hhmm(c.hora_fim)}
-                          </div>
-                          <div
-                            className={`mt-0.5 text-xs font-semibold ${c.concluido ? "line-through" : ""}`}
-                          >
-                            {c.titulo}
-                          </div>
-                          <div className="mt-1 calendario-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
-                            {c.area} · compromisso
-                          </div>
-                          <div className="mt-2 flex gap-1">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-6 px-1.5 text-[10px]"
-                              onClick={() =>
-                                concluirOcorrencia.mutate({
-                                  compromisso: c,
-                                  concluido: !c.concluido,
-                                })
-                              }
-                            >
-                              {c.concluido ? "Reabrir" : "Concluir"}
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                              onClick={() =>
-                                setEventoSelecionado({
-                                  tipo: "compromisso",
-                                  compromisso: c,
-                                })
-                              }
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                      {avulsasDia.map((action) => (
-                        <div
-                          key={action.id}
-                          className={`rounded-[10px] border border-[rgba(20,20,24,0.08)] bg-[#EEF0F4] p-2.5 ${action.concluida ? "opacity-60" : ""}`}
-                        >
-                          <div className="calendario-mono text-[11px] text-[#4A342A]">
-                            {action.hora_inicio?.slice(0, 5)}–
-                            {horaFim(
-                              action.hora_inicio?.slice(0, 5) ?? "09:00",
-                              action.duracao_minutos ?? 0,
-                            )}
-                          </div>
-                          <div
-                            className={`mt-0.5 text-xs font-semibold ${action.concluida ? "line-through" : ""}`}
-                          >
-                            {action.descricao}
-                          </div>
-                          <div className="mt-1 calendario-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
-                            {action.area} · prioridade avulsa
-                          </div>
-                          <div className="mt-2 flex gap-1">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-6 px-1.5 text-[10px]"
-                              onClick={() =>
-                                toggleAction.mutate({
-                                  id: action.id,
-                                  concluida: !action.concluida,
-                                })
-                              }
-                            >
-                              {action.concluida ? "Reabrir" : "Concluir"}
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-6 w-6"
-                              title="Reagendar"
-                              onClick={() => setAgendarAvulsa(action)}
-                            >
-                              <Pencil className="h-3 w-3" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                              title="Remover do calendário"
-                              onClick={() =>
-                                setEventoSelecionado({ tipo: "avulsa", action })
-                              }
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                      {blocos.map((bloco) => {
-                        const task = taskById.get(bloco.tarefa_id);
-                        if (!task) return null;
-                        const concluido = execucaoPorAgendamento.has(bloco.id);
-                        const execucao = execucaoPorAgendamento.get(bloco.id);
-                        return (
-                          <div
-                            key={bloco.id}
-                            className={`rounded-[10px] border border-[rgba(20,20,24,0.08)] bg-[#EEF0F4] p-2.5 ${concluido ? "bg-[#F7ECE5] opacity-75" : ""}`}
-                          >
-                            <div className="calendario-mono text-[11px] text-[#76574A]">
-                              {hhmm(bloco.hora_inicio)}–
-                              {horaFim(
-                                hhmm(bloco.hora_inicio),
-                                bloco.duracao_minutos,
-                              )}
-                            </div>
-                            <div
-                              className={`mt-0.5 text-xs font-semibold leading-snug ${concluido ? "line-through opacity-70" : ""}`}
-                            >
-                              {task.descricao}
-                            </div>
-                            <div className="mt-1 calendario-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
-                              {task.area}
-                              {task.meta ? ` · ${task.meta}` : ""}
-                            </div>
-                            {concluido &&
-                              comparativoTempo(
-                                task.duracao_minutos,
-                                execucao?.tempo_real_minutos,
-                              ) && (
-                                <div className="mt-1 text-[10px] text-muted-foreground">
-                                  {comparativoTempo(
-                                    task.duracao_minutos,
-                                    execucao?.tempo_real_minutos,
-                                  )}
-                                </div>
-                              )}
-                            <div className="mt-2 flex items-center gap-1">
-                              {!concluido && (
-                                <TaskTimerButton
-                                  agendamento={bloco}
-                                  pending={
-                                    timerPendingId === bloco.id ||
-                                    concluindoId === bloco.id
-                                  }
-                                  onToggle={alternarTimer}
-                                />
-                              )}
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-6 px-1.5 text-[10px]"
-                                disabled={
-                                  concluido ||
-                                  concluindoId === bloco.id ||
-                                  timerPendingId === bloco.id
-                                }
-                                onClick={() => marcarAgendamentoComoFeito(bloco.id)}
-                              >
-                                <CheckCircle2 className="mr-1 h-3 w-3" />
-                                {concluido
-                                  ? "Feito"
-                                  : bloco.cronometro_iniciado_em ||
-                                      Number(bloco.cronometro_segundos ?? 0) > 0
-                                    ? "Finalizar"
-                                    : "Marcar feito"}
-                              </Button>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="h-6 w-6"
-                                title="Reagendar"
-                                onClick={() =>
-                                  setAgendar({
-                                    tarefa: task,
-                                    data: bloco.data,
-                                    agendamentoId: bloco.id,
-                                    hora: hhmm(bloco.hora_inicio),
-                                    duracao: bloco.duracao_minutos,
-                                  })
-                                }
-                              >
-                                <Pencil className="h-3 w-3" />
-                              </Button>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                                title="Remover do calendário"
-                                onClick={() =>
-                                  setEventoSelecionado({
-                                    tipo: "plano",
-                                    agendamento: bloco,
-                                    tarefa: task,
-                                  })
-                                }
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                      {semHora.map((task) => (
-                        <div
-                          key={task.id}
-                          className={`rounded-[10px] border border-dashed border-[rgba(20,20,24,0.20)] p-2.5 ${task.concluida ? "bg-[#F7F7F8] opacity-65" : "bg-white"}`}
-                        >
-                          <div className="flex items-start gap-2">
-                            <Checkbox
-                              checked={task.concluida}
-                              onCheckedChange={(v) =>
-                                toggle.mutate({
-                                  id: task.id,
-                                  concluida: v === true,
-                                })
-                              }
-                              className="mt-0.5"
-                            />
-                            <div className="min-w-0">
-                              <div
-                                className={`text-xs font-semibold leading-snug ${task.concluida ? "line-through" : ""}`}
-                              >
-                                {task.descricao}
-                              </div>
-                              <div className="mt-1 calendario-mono text-[9px] uppercase tracking-[0.12em] text-[#66666D]">
-                                Prazo · {task.area}
-                              </div>
-                            </div>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="mt-1.5 h-6 px-1.5 text-[10px]"
-                            onClick={() =>
-                              setAgendar({ tarefa: task, data: dia })
-                            }
-                          >
-                            <CalendarClock className="mr-1 h-3 w-3" />
-                            Definir horário
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <strong>
+            {excessoSemana > 0
+              ? `Semana com ${formatTotalHoras(excessoSemana)} a mais:`
+              : "A semana cabe:"}
+          </strong>{" "}
+          {formatTotalHoras(minutosSemana)} planejadas para{" "}
+          {formatTotalHoras(limiteSemana)} que cabem.
         </div>
+
+        {isLoading || actionsLoading ? (
+          <Skeleton className="h-[440px] w-full rounded-[20px]" />
+        ) : (
+        <HourlyCalendarGrid
+          days={days}
+          agendamentos={agendamentos}
+          acoesAvulsas={actions}
+          compromissos={compromissos}
+          googleBusy={googleBusy}
+          taskById={taskById}
+          completedActionIds={new Set(execucaoPorAgendamento.keys())}
+          completingActionId={concluindoId}
+          timerPendingId={timerPendingId}
+          onOpenDay={(data) => {
+            setCompromissoData(data);
+            setCompromissoOpen(true);
+          }}
+          onOpenAction={abrirAcaoDoPlano}
+          onOpenStandaloneAction={abrirAcaoAvulsa}
+          onOpenCommitment={abrirCompromisso}
+          onMarkActionDone={marcarAgendamentoComoFeito}
+          onUndoAction={desmarcarAgendamento}
+          onToggleTimer={alternarTimer}
+          onToggleStandaloneAction={(id, concluida) =>
+            toggleAction.mutate({ id, concluida })
+          }
+          onToggleCommitment={(compromisso, concluido) =>
+            concluirOcorrencia.mutate({ compromisso, concluido })
+          }
+          onMoveAction={(id, data, hora) => {
+            const atual = agendamentos.find((item) => item.id === id);
+            if (atual)
+              reagendar.mutate({
+                id,
+                data,
+                horaInicio: hora,
+                duracaoMinutos: atual.duracao_minutos,
+              });
+          }}
+          onMoveStandaloneAction={(id, data, hora) => {
+            const action = actions.find((item) => item.id === id);
+            if (action?.duracao_minutos)
+              scheduleAction.mutate({
+                id,
+                data,
+                horaInicio: hora,
+                duracaoMinutos: action.duracao_minutos,
+              });
+          }}
+          onMoveCommitment={(id, data, hora) => {
+            const atual = compromissos.find((item) => item.id === id);
+            if (!atual) return;
+            const [hi, mi] = atual.hora_inicio.split(":").map(Number);
+            const [hf, mf] = atual.hora_fim.split(":").map(Number);
+            const duracao = hf * 60 + mf - hi * 60 - mi;
+            const [nh, nm] = hora.split(":").map(Number);
+            const fim = nh * 60 + nm + duracao;
+            // Arrastar tambem e edicao: so daqui para frente.
+            remarcarCompromisso.mutate({
+              compromisso: atual,
+              data,
+              hora_inicio: hora,
+              hora_fim: `${String(Math.floor(fim / 60)).padStart(2, "0")}:${String(fim % 60).padStart(2, "0")}`,
+              hoje: iso(new Date()),
+            });
+          }}
+        />
+        )}
 
         {(availableToSchedule.length > 0 ||
           standaloneToSchedule.length > 0) && (
-          <section className="calendario-card p-5">
-            <h2 className="calendario-title text-[24px] leading-tight">
+          <section className="calendario-card p-4">
+            <h2 className="calendario-title text-[17px] leading-tight">
               Pendências para agendar nesta semana
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground">
               Aqui aparecem ações de planos e prioridades avulsas que ainda não
               têm um bloco protegido.
             </p>
@@ -1059,10 +640,10 @@ export default function CalendarPage() {
                     className="calendario-card-soft flex items-center justify-between gap-2 p-3"
                   >
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">
+                      <div className="text-[12px] font-semibold leading-snug">
                         {t.descricao}
                       </div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-[11px] text-muted-foreground">
                         {t.plano} ·{" "}
                         {t.duracao_minutos
                           ? `${t.duracao_minutos} min por execução`
@@ -1076,6 +657,7 @@ export default function CalendarPage() {
                     <Button
                       size="sm"
                       variant="outline"
+                      className="shrink-0 text-[11px]"
                       onClick={() =>
                         setAgendar({
                           tarefa: t,
@@ -1095,16 +677,17 @@ export default function CalendarPage() {
                   className="calendario-card-soft flex items-center justify-between gap-2 p-3"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-medium">
+                    <div className="text-[12px] font-semibold leading-snug">
                       {action.descricao}
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-[11px] text-muted-foreground">
                       Ação avulsa · {action.area}
                     </div>
                   </div>
                   <Button
                     size="sm"
                     variant="outline"
+                    className="shrink-0 text-[11px]"
                     onClick={() => setAgendarAvulsa(action)}
                   >
                     <CalendarClock className="mr-1 h-3.5 w-3.5" />
@@ -1178,30 +761,6 @@ export default function CalendarPage() {
   );
 }
 
-function CalendarMetric({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone: "primary" | "red" | "accent";
-}) {
-  const color = tone === "red" ? "#76574A" : "#4A342A";
-  return (
-    <div className="calendario-card-soft p-4">
-      <div className="calendario-mono text-[10px] uppercase tracking-[0.14em] text-[#66666D]">
-        {label}
-      </div>
-      <div
-        className="calendario-mono mt-1 text-[26px] leading-tight"
-        style={{ color }}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
 function TaskList({
   title,
   icon,
@@ -1219,10 +778,10 @@ function TaskList({
   const mostradas = tasks.slice(0, 6);
   const restantes = tasks.length - mostradas.length;
   return (
-    <div className="calendario-card p-5">
+    <div className="calendario-card p-4">
       <div className="mb-3 flex items-center gap-2">
         <span>{icon}</span>
-        <h2 className="calendario-title text-[24px] leading-tight">{title}</h2>
+        <h2 className="calendario-title text-[17px] leading-tight">{title}</h2>
       </div>
       <div className="divide-y">
         {mostradas.map((task) => (
@@ -1236,8 +795,8 @@ function TaskList({
               className="mt-0.5 shrink-0"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium">{task.descricao}</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">
+              <div className="text-[12px] font-semibold">{task.descricao}</div>
+              <div className="mt-0.5 text-[11px] text-muted-foreground">
                 {task.plano}
                 {task.prazo
                   ? ` · ${new Date(`${task.prazo}T12:00:00`).toLocaleDateString("pt-BR")}`
@@ -1259,7 +818,7 @@ function TaskList({
         ))}
       </div>
       {restantes > 0 && (
-        <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+        <p className="mt-3 border-t pt-3 text-[11px] text-muted-foreground">
           Mais {restantes} além destas.
         </p>
       )}
