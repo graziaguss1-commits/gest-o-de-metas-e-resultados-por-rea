@@ -964,7 +964,7 @@ export default function HojePage() {
             <div className="hoje-mono text-[11px] tracking-[0.14em] text-[#76574A]">
               {diaSemana} · {diaMes} · SEMANA {semanaDoAno}
             </div>
-            <h1 className="hoje-title mt-1.5 text-[28px] leading-none sm:text-[32px]">Hoje</h1>
+            <h1 className="hoje-title mt-1.5 text-[22px] leading-none sm:text-[24px]">Hoje</h1>
           </div>
           <div
             className="hoje-card px-4 py-3 text-right"

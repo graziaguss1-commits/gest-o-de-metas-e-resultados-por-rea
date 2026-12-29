@@ -23,11 +23,11 @@ export function NaoExecutadosSemana({ weekStart }: { weekStart: Date }) {
   );
 
   if (isLoading || carregandoMotivos || planejamento.isLoading) {
-    return <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Carregando a semana anterior…</div>;
+    return <div className="flex items-center gap-2 text-[12px] text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Carregando a semana anterior…</div>;
   }
   if (!resumo.temPlanejamento || resumo.planejados === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-[12px] text-muted-foreground">
         Sem blocos planejados registrados na semana passada. Quando você planejar a semana e agendar as ações escolhidas, a execução aparece aqui.
       </p>
     );
@@ -35,11 +35,11 @@ export function NaoExecutadosSemana({ weekStart }: { weekStart: Date }) {
   const max = Math.max(...resumo.porMotivo.map((m) => m.total), 1);
   return (
     <div>
-      <div className="font-display text-3xl font-semibold">
+      <div className="font-display text-[20px] font-semibold">
         {resumo.executados} de {resumo.planejados}
-        {resumo.percentual !== null && <span className="ml-2 text-xl text-muted-foreground">{resumo.percentual}%</span>}
+        {resumo.percentual !== null && <span className="ml-2 text-[15px] text-muted-foreground">{resumo.percentual}%</span>}
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[11px] text-muted-foreground">
         blocos planejados executados na semana passada
         {resumo.naoExecutados > 0 && ` · ${resumo.naoExecutados} ${resumo.naoExecutados === 1 ? "ficou" : "ficaram"} para trás`}
       </p>
@@ -49,7 +49,7 @@ export function NaoExecutadosSemana({ weekStart }: { weekStart: Date }) {
       {resumo.porMotivo.length > 0 && (
         <ul className="mt-4 space-y-2">
           {resumo.porMotivo.map((m) => (
-            <li key={m.motivo} className="grid grid-cols-[150px_1fr_32px] items-center gap-3 text-sm">
+            <li key={m.motivo} className="grid grid-cols-[150px_1fr_32px] items-center gap-3 text-[12px]">
               <span className="font-medium">{m.label}</span>
               <span className="h-2 overflow-hidden rounded-full bg-muted">
                 <span className="block h-full rounded-full bg-[var(--brand-accent)]" style={{ width: `${(m.total / max) * 100}%` }} />
@@ -60,7 +60,7 @@ export function NaoExecutadosSemana({ weekStart }: { weekStart: Date }) {
         </ul>
       )}
       {resumo.ajuste && (
-        <p className="mt-4 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+        <p className="mt-4 rounded-lg bg-muted/60 px-3 py-2 text-[12px]">
           <span className="font-semibold">Um ajuste: </span>{resumo.ajuste}
         </p>
       )}
