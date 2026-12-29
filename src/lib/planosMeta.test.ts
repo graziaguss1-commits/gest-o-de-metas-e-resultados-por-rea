@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  gruposDePlanos,
   contagemTarefas,
   filtrarPlanosDaMeta,
   planosVisiveis,
@@ -69,5 +70,23 @@ describe("rotuloMarcarRealizado", () => {
 
   it("meta do período maior que 1 deixa claro que soma 1", () => {
     expect(rotuloMarcarRealizado(4)).toBe("Marcar +1 realizado");
+  });
+});
+
+describe("gruposDePlanos", () => {
+  const plano = (titulo: string, area?: string) => ({ titulo, meta: area ? { area } : null });
+  it("junta as áreas pessoais, ordena e não perde plano sem meta", () => {
+    const grupos = gruposDePlanos([
+      plano("Saúde", "Saúde"),
+      plano("B", "Clínica"),
+      plano("A", "Clínica"),
+      plano("Solto"),
+      plano("Emocional", "Emocional"),
+    ]);
+    expect(grupos.map((g) => [g.nome, g.planos.map((p) => p.titulo)])).toEqual([
+      ["Clínica", ["A", "B"]],
+      ["Vida pessoal", ["Emocional", "Saúde"]],
+      ["Sem meta", ["Solto"]],
+    ]);
   });
 });

@@ -182,7 +182,7 @@ export function EditarTarefaModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px]">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px] [font-family:Manrope,system-ui,sans-serif] [--ring:22_24%_39%] [&_label]:text-[12px] [&_input:not([type=range])]:text-[12px] [&_button[role=combobox]]:text-[12px] sm:[&_input]:h-9 sm:[&_button[role=combobox]]:h-9">
         <DialogHeader>
           <DialogTitle>Editar ação</DialogTitle>
           <DialogDescription>
@@ -190,7 +190,7 @@ export function EditarTarefaModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor={`editar-acao-${tarefa.id}`}>Descrição *</Label>
             <Input
@@ -305,7 +305,7 @@ export function EditarTarefaModal({
 
           <div className="space-y-1.5">
             <Label htmlFor={`primeiro-passo-${tarefa.id}`}>
-              Primeiro passo (2 min) — opcional
+              Primeiro passo (2 min) · opcional
             </Label>
             <Input
               id={`primeiro-passo-${tarefa.id}`}
@@ -324,7 +324,7 @@ export function EditarTarefaModal({
 
           <div className="space-y-1.5">
             <Label htmlFor={`versao-minima-${tarefa.id}`}>
-              Versão mínima aceitável — opcional
+              Versão mínima aceitável · opcional
             </Label>
             <Input
               id={`versao-minima-${tarefa.id}`}

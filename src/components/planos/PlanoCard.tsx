@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Trash2, ExternalLink, Pencil, Check } from "lucide-react";
+import { Plus, Trash2, Pencil, Check } from "lucide-react";
 import { toast } from "sonner";
 import type { RecorrenciaMensal } from "@/lib/agenda";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -24,11 +23,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { StatusChip } from "@/components/metas/StatusChip";
 import {
   useAddTarefa,
   useDeletePlano,
   useDeleteTarefa,
+  useDesfazerExecucao,
   useExecucoes,
   useRegistrarExecucao,
   useToggleTarefa,
@@ -65,6 +64,11 @@ import {
   ResponsavelSelect,
 } from "@/components/shared/ResponsaveisPicker";
 import { CalendarClock } from "lucide-react";
+
+const BOTAO =
+  "h-11 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white px-3 text-[12px] font-bold text-[#1C1C1E] hover:bg-[#F7ECE5] hover:text-[#1C1C1E] sm:h-9";
+const ICONE =
+  "h-11 w-11 rounded-[10px] text-[#55555C] hover:bg-[#F7ECE5] sm:h-9 sm:w-9";
 
 export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
   const toggleTarefa = useToggleTarefa();
@@ -186,60 +190,45 @@ export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
   };
 
   return (
-    <div className="metasia-card p-4 space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1 flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-semibold text-base truncate">{plano.titulo}</h3>
+    <section
+      aria-label={`Ações do plano ${plano.titulo}`}
+      className="calendario-card space-y-3 p-4"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-60">
+          <h2 className="calendario-title text-[19px] leading-tight">
+            {plano.titulo}
+          </h2>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#55555C]">
             {plano.meta && (
               <Link
                 to={`/metas/${plano.meta.id}/analise`}
-                className="text-[10px] font-medium px-2 py-0.5 rounded-full inline-flex items-center gap-1 hover:opacity-80"
-                style={{
-                  backgroundColor: "var(--color-blue-soft)",
-                  color: "var(--color-blue)",
-                }}
+                className="font-semibold text-[#76574A] hover:underline"
               >
-                {plano.meta.nome}
-                <ExternalLink className="h-2.5 w-2.5" />
+                Meta: {plano.meta.nome}
               </Link>
             )}
-            {plano.meta && <StatusChip status={plano.meta.status} size="sm" />}
-            {somenteLeitura && (
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted">
-                Meta finalizada ou arquivada
-              </span>
-            )}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            Execução do plano: {pct}% · {done}/{total} em dia · criado em{" "}
-            {new Date(plano.created_at).toLocaleDateString("pt-BR")}
+            <span>
+              {done} de {total} em dia · {pct}% executado
+            </span>
           </div>
         </div>
-
-        <div className="flex items-center gap-1">
+        <div className="flex gap-2">
           {!somenteLeitura && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            title="Editar plano"
-            aria-label="Editar plano"
-            className="h-8 w-8 text-muted-foreground"
-            onClick={() => setEditarPlanoOpen(true)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className={BOTAO}
+              onClick={() => setEditarPlanoOpen(true)}
+            >
+              Editar plano
+            </Button>
           )}
           {podeGerenciarPlano && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                >
-                  <Trash2 className="h-4 w-4" />
+                <Button type="button" variant="outline" className={BOTAO}>
+                  Excluir plano
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
@@ -273,26 +262,6 @@ export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
               </AlertDialogContent>
             </AlertDialog>
           )}
-        </div>
-      </div>
-
-      {/* execução do plano */}
-      <div className="space-y-1">
-        <div
-          className="w-full h-1.5 rounded-full overflow-hidden"
-          style={{ backgroundColor: "hsl(var(--secondary))" }}
-        >
-          <div
-            className="h-full transition-all"
-            style={{
-              width: `${pct}%`,
-              backgroundColor:
-                pct === 100 ? "var(--color-green)" : "var(--color-amber)",
-            }}
-          />
-        </div>
-        <div className="text-[10px] text-muted-foreground text-right">
-          Execução (não altera o resultado da meta) · {pct}%
         </div>
       </div>
 
@@ -433,9 +402,8 @@ export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
       ) : (
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
-          className="text-xs"
+          variant="outline"
+          className={`${BOTAO} w-full`}
           onClick={() => {
             setNova((atual) => ({
               ...atual,
@@ -454,7 +422,7 @@ export function PlanoCard({ plano }: { plano: PlanoWithMeta }) {
         onOpenChange={setEditarPlanoOpen}
         plano={plano}
       />
-    </div>
+    </section>
   );
 }
 
@@ -476,6 +444,7 @@ function TarefaLinha({
   somenteLeitura?: boolean;
 }) {
   const registrar = useRegistrarExecucao();
+  const desfazer = useDesfazerExecucao();
   const deleteTarefa = useDeleteTarefa();
   const [valor, setValor] = useState("");
   const [agendarOpen, setAgendarOpen] = useState(false);
@@ -486,10 +455,9 @@ function TarefaLinha({
   const diasRecorrencia = diasRecorrenciaPersistida(freq, tarefa.dias_semana);
   const momentoRecorrencia = labelMomentoRecorrencia(freq, diasRecorrencia, tarefa);
   const execucoesAgenda = Math.max(1, Number(tarefa.execucoes_planejadas ?? 1));
+  // Única com quantidade 1 é feita ou não feita: contar "0 de 1" confundia.
   const mensuravel =
-    freq !== "unica" ||
-    Number(tarefa.quantidade_planejada ?? 1) > 1 ||
-    !!tarefa.unidade;
+    freq !== "unica" || Number(tarefa.quantidade_planejada ?? 1) > 1;
   const podeExecutar =
     !somenteLeitura &&
     (!tarefa.responsavel_id || tarefa.responsavel_id === currentUserId);
@@ -532,165 +500,224 @@ function TarefaLinha({
     }
   };
 
+  const feita = tarefaEmDia(tarefa, execucoes);
+  // O registro mais novo é o do período atual: é ele que o Desfazer tira.
+  const ultimoRegistro = execucoes
+    .filter((e) => e.tarefa_id === tarefa.id)
+    .sort((a, b) => b.data_referencia.localeCompare(a.data_referencia))[0];
+  const ocupado = registrar.isPending || desfazer.isPending;
+
+  const aoMarcar = async () => {
+    if (freq === "unica" && !mensuravel) {
+      onToggle(!tarefa.concluida);
+      return;
+    }
+    if (!feita) {
+      await marcarRealizado();
+      return;
+    }
+    if (freq === "unica") {
+      onToggle(false);
+      return;
+    }
+    if (!ultimoRegistro) return;
+    try {
+      await desfazer.mutateAsync({
+        tarefaId: tarefa.id,
+        execucaoId: ultimoRegistro.id,
+      });
+      toast.success("Registro desfeito.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao desfazer");
+    }
+  };
+
+  const detalhes = [
+    formatDuracao(tarefa.duracao_minutos)
+      ? `${formatDuracao(tarefa.duracao_minutos)} por execução`
+      : "Sem duração estimada",
+    hhmm(tarefa.horario_preferencial) &&
+      `horário ${hhmm(tarefa.horario_preferencial)}`,
+    momentoRecorrencia,
+    execucoesAgenda > 1 &&
+      `${execucoesAgenda} execuções ${FREQUENCIA_LABEL[freq].toLowerCase()}`,
+    tarefa.prazo &&
+      `prazo ${new Date(`${tarefa.prazo}T12:00:00`).toLocaleDateString("pt-BR")}`,
+  ].filter(Boolean) as string[];
+
   return (
-    <li className="rounded-lg border bg-card/60 px-3 py-2 space-y-1.5">
-      <div className="flex items-start gap-2">
-        {/* Rotina não tem checkbox: ela não "acaba", volta no próximo período.
-            O que vale ali é se o período de hoje está cumprido. */}
-        {freq === "unica" ? (
-          <Checkbox
-            checked={tarefa.concluida}
-            onCheckedChange={(v) => podeExecutar && onToggle(v === true)}
-            disabled={!podeExecutar}
-            title={
-              podeExecutar
-                ? "Concluir ação"
-                : `Somente ${responsavelNome} pode concluir`
-            }
-            className="mt-0.5"
-          />
-        ) : (
-          <span
-            title={`Rotina ${FREQUENCIA_LABEL[freq].toLowerCase()} · ${exec.texto} (${exec.periodoLabel})`}
-            className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border"
-            style={
-              exec.pct >= 1
-                ? {
-                    borderColor: "var(--color-green)",
-                    background: "var(--color-green)",
-                  }
-                : { borderColor: "hsl(var(--border))" }
-            }
-          >
-            {exec.pct >= 1 && <Check className="h-3 w-3 text-white" />}
-          </span>
-        )}
-        <span
-          className={`text-sm flex-1 leading-snug ${tarefa.concluida || (freq !== "unica" && exec.pct >= 1) ? "line-through text-muted-foreground" : ""}`}
-        >
-          {tarefa.descricao}
-        </span>
-        {!somenteLeitura && (
-          <>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          title={podeExecutar ? "Editar ação" : `Ação de ${responsavelNome}`}
-          aria-label="Editar ação"
-          disabled={!podeExecutar}
-          className="h-7 w-7 text-muted-foreground"
-          onClick={() => podeExecutar && setEditarOpen(true)}
-        >
-          <Pencil className="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          title={
-            podeExecutar
-              ? "Agendar no calendário"
-              : `Agenda de ${responsavelNome}`
-          }
-          disabled={!podeExecutar}
-          className="h-7 w-7 text-muted-foreground"
-          onClick={() => podeExecutar && setAgendarOpen(true)}
-        >
-          <CalendarClock className="h-3.5 w-3.5" />
-        </Button>
-          </>
-        )}
-        {podeExcluir && (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
+    <li className="rounded-[14px] border border-[rgba(20,20,24,0.12)] bg-white p-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5">
+          <div>
+            <h3
+              className={`text-[13px] font-bold leading-snug ${feita ? "text-[#66666D] line-through" : "text-[#1C1C1E]"}`}
+            >
+              {tarefa.descricao}
+            </h3>
+            {responsaveis.length > 1 && (
+              <div className="mt-0.5 text-[11px] text-[#55555C]">
+                Responsável: {responsavelNome}
+              </div>
+            )}
+          </div>
+
+          {somenteLeitura ? (
+            <span className="text-[11px] text-[#55555C]">Guardada para consulta</span>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {podeExecutar ? (
+                <Button
+                  type="button"
+                  className="h-11 rounded-[10px] bg-[#DFE8DF] px-3 text-[12px] font-bold !text-[#22422F] hover:bg-[#D2DFD2] sm:h-9"
+                  disabled={ocupado}
+                  onClick={() => void aoMarcar()}
+                >
+                  {!feita && <Check className="mr-1 h-3.5 w-3.5" />}
+                  {ocupado
+                    ? "Salvando"
+                    : feita
+                      ? "Desfazer"
+                      : rotuloMarcarRealizado(tarefa.quantidade_planejada)}
+                </Button>
+              ) : (
+                <span className="text-[11px] text-[#55555C]">
+                  O registro será feito por {responsavelNome}
+                </span>
+              )}
+              {podeExecutar && mensuravel && !manualOpen && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={BOTAO}
+                  onClick={() => setManualOpen(true)}
+                >
+                  Outra quantidade
+                </Button>
+              )}
+              {podeExecutar && (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    title="Editar ação"
+                    aria-label={`Editar ${tarefa.descricao}`}
+                    className={ICONE}
+                    onClick={() => setEditarOpen(true)}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    title="Agendar no calendário"
+                    aria-label={`Agendar ${tarefa.descricao}`}
+                    className={ICONE}
+                    onClick={() => setAgendarOpen(true)}
+                  >
+                    <CalendarClock className="h-4 w-4" />
+                  </Button>
+                </>
+              )}
+              {podeExcluir && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      title="Excluir ação"
+                      aria-label={`Excluir ${tarefa.descricao}`}
+                      className={`${ICONE} hover:text-destructive`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>
+                        Excluir a ação “{tarefa.descricao}”?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Os horários do calendário e os registros de execução desta
+                        ação também serão excluídos. O plano continuará existindo.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                      <AlertDialogAction
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        disabled={deleteTarefa.isPending}
+                        onClick={async () => {
+                          try {
+                            await deleteTarefa.mutateAsync(tarefa.id);
+                            toast.success("Ação excluída");
+                          } catch (error) {
+                            toast.error(
+                              error instanceof Error
+                                ? error.message
+                                : "Não foi possível excluir a ação",
+                            );
+                          }
+                        }}
+                      >
+                        {deleteTarefa.isPending ? "Excluindo…" : "Excluir ação"}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              )}
+            </div>
+          )}
+
+          {manualOpen && podeExecutar && (
+            <form onSubmit={salvar} className="flex flex-wrap items-center gap-1.5">
+              <Input
+                autoFocus
+                value={valor}
+                onChange={(e) => setValor(e.target.value)}
+                placeholder="Quantidade"
+                aria-label="Quantidade realizada"
+                inputMode="decimal"
+                className="h-11 w-[110px] rounded-[10px] text-[12px] sm:h-9 md:text-[12px]"
+              />
+              <Button
+                type="submit"
+                variant="outline"
+                className={BOTAO}
+                disabled={!valor || registrar.isPending}
+              >
+                Registrar
+              </Button>
               <Button
                 type="button"
-                variant="ghost"
-                size="icon"
-                title="Excluir ação"
-                aria-label="Excluir ação"
-                className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                variant="outline"
+                className={BOTAO}
+                onClick={() => setManualOpen(false)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                Cancelar
               </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>
-                  Excluir a ação “{tarefa.descricao}”?
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  Os horários do calendário e os registros de execução desta
-                  ação também serão excluídos. O plano continuará existindo.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <AlertDialogAction
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  disabled={deleteTarefa.isPending}
-                  onClick={async () => {
-                    try {
-                      await deleteTarefa.mutateAsync(tarefa.id);
-                      toast.success("Ação excluída");
-                    } catch (error) {
-                      toast.error(
-                        error instanceof Error
-                          ? error.message
-                          : "Não foi possível excluir a ação",
-                      );
-                    }
-                  }}
-                >
-                  {deleteTarefa.isPending ? "Excluindo…" : "Excluir ação"}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        )}
-        <span className="text-[11px] text-muted-foreground whitespace-nowrap tabular-nums">
-          {FREQUENCIA_LABEL[freq]}
-          {tarefa.prazo
-            ? ` · ${new Date(`${tarefa.prazo}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}`
-            : ""}
-        </span>
-      </div>
+            </form>
+          )}
+        </div>
 
-      <div className="flex flex-wrap items-center gap-2 pl-6 text-[11px] text-muted-foreground">
-        <span
-          className="rounded-full px-2 py-0.5 font-semibold"
-          style={{
-            backgroundColor: "var(--color-blue-soft)",
-            color: "var(--color-blue)",
-          }}
-        >
-          Responsável: {responsavelNome}
-        </span>
-        {formatDuracao(tarefa.duracao_minutos) ? (
-          <span className="rounded-full bg-muted px-2 py-0.5 font-medium">
-            {formatDuracao(tarefa.duracao_minutos)} por execução
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[rgba(20,20,24,0.10)] pt-2 text-[11px] leading-snug text-[#4A4A50] sm:w-[200px] sm:shrink-0 sm:flex-col sm:flex-nowrap sm:items-start sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
+          <span className="rounded-full bg-[#EEF0F4] px-2.5 py-0.5 font-bold text-[#1C1C1E]">
+            {FREQUENCIA_LABEL[freq]}
           </span>
-        ) : (
-          <span className="rounded-full bg-muted px-2 py-0.5">
-            Sem duração estimada
+          {detalhes.map((texto) => (
+            <span key={texto}>{texto}</span>
+          ))}
+          <span className="font-semibold text-[#7A5A1E]">
+            {freq === "unica" && !mensuravel
+              ? tarefa.concluida
+                ? "Concluída"
+                : "A fazer"
+              : `${exec.texto} (${exec.periodoLabel})`}
           </span>
-        )}
-        {hhmm(tarefa.horario_preferencial) && (
-          <span>Horário {hhmm(tarefa.horario_preferencial)}</span>
-        )}
-        {momentoRecorrencia && <span>{momentoRecorrencia}</span>}
-        {execucoesAgenda > 1 && (
-          <span className="rounded-full bg-[var(--brand-accent-soft)] px-2 py-0.5 font-semibold text-[var(--brand-primary)]">
-            {execucoesAgenda} execuções {FREQUENCIA_LABEL[freq].toLowerCase()}
-          </span>
-        )}
-        {tarefa.prazo && (
-          <span>
-            Prazo final{" "}
-            {new Date(`${tarefa.prazo}T12:00:00`).toLocaleDateString("pt-BR")}
-          </span>
-        )}
+        </div>
       </div>
 
       <EditarTarefaModal
@@ -705,86 +732,6 @@ function TarefaLinha({
         tarefa={tarefa}
         dataInicial={todayISO()}
       />
-
-      {mensuravel && (
-        <div className="flex items-center gap-2 pl-6 flex-wrap">
-          <span
-            className="text-xs font-medium"
-            style={{ color: "var(--color-amber)" }}
-          >
-            {exec.texto}
-          </span>
-          <span className="text-[10px] text-muted-foreground">
-            ({exec.periodoLabel})
-          </span>
-          {somenteLeitura ? (
-            <span className="ml-auto text-[10px] text-muted-foreground">
-              Guardada para consulta
-            </span>
-          ) : podeExecutar ? (
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-              <Button
-                type="button"
-                size="sm"
-                className="h-8 text-xs font-semibold"
-                style={{ backgroundColor: "var(--color-green)", color: "white" }}
-                disabled={registrar.isPending}
-                onClick={marcarRealizado}
-              >
-                <Check className="h-3.5 w-3.5 mr-1" />
-                {registrar.isPending
-                  ? "Registrando"
-                  : rotuloMarcarRealizado(tarefa.quantidade_planejada)}
-              </Button>
-              {manualOpen ? (
-                <form onSubmit={salvar} className="flex items-center gap-1">
-                  <Input
-                    autoFocus
-                    value={valor}
-                    onChange={(e) => setValor(e.target.value)}
-                    placeholder="Quantidade"
-                    aria-label="Quantidade realizada"
-                    inputMode="decimal"
-                    className="h-8 w-[92px] text-xs"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    disabled={!valor || registrar.isPending}
-                  >
-                    Registrar quantidade
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 text-xs"
-                    onClick={() => setManualOpen(false)}
-                  >
-                    Cancelar
-                  </Button>
-                </form>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-8 text-xs text-muted-foreground"
-                  onClick={() => setManualOpen(true)}
-                >
-                  Outra quantidade
-                </Button>
-              )}
-            </div>
-          ) : (
-            <span className="ml-auto text-[10px] text-muted-foreground">
-              O registro será feito por {responsavelNome}
-            </span>
-          )}
-        </div>
-      )}
     </li>
   );
 }
