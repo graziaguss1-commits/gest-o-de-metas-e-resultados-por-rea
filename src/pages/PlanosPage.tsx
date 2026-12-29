@@ -1,14 +1,22 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ListChecks, Plus, X } from "lucide-react";
+import { ArrowLeft, ListChecks, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { usePlanos } from "@/hooks/usePlanos";
+import {
+  useExecucoes,
+  usePlanos,
+  type PlanoWithMeta,
+} from "@/hooks/usePlanos";
 import { useMetas, useMetasArquivadas } from "@/hooks/useMetas";
 import { PlanoCard } from "@/components/planos/PlanoCard";
 import { NovoPlanoModal } from "@/components/planos/NovoPlanoModal";
-import { contagemTarefas, planosVisiveis } from "@/lib/planosMeta";
+import { tarefaEmDia } from "@/lib/execucao";
+import { gruposDePlanos, planosVisiveis } from "@/lib/planosMeta";
+
+const BOTAO =
+  "h-11 rounded-[10px] border-[rgba(20,20,24,0.16)] bg-white px-3 text-[12px] font-bold text-[#1C1C1E] hover:bg-[#F7ECE5] hover:text-[#1C1C1E] sm:h-9";
 
 export default function PlanosPage() {
   const [searchParams] = useSearchParams();
@@ -27,7 +35,8 @@ export default function PlanosPage() {
     () => planosVisiveis(planos ?? [], metaId),
     [planos, metaId],
   );
-  const tarefas = contagemTarefas(visiveis);
+  const { data: execucoes = [] } = useExecucoes();
+  const [escolhidoId, setEscolhidoId] = useState<string | null>(null);
   const metaArquivada = metaId
     ? (arquivadas?.find((meta) => meta.id === metaId) ?? null)
     : null;
@@ -38,69 +47,76 @@ export default function PlanosPage() {
       null)
     : null;
 
+  const grupos = useMemo(() => gruposDePlanos(visiveis), [visiveis]);
+  const emOrdem = grupos.flatMap((grupo) => grupo.planos);
+  // Plano excluído ou filtrado some da lista: cai no primeiro, nunca em branco.
+  const escolhido =
+    emOrdem.find((plano) => plano.id === escolhidoId) ?? emOrdem[0] ?? null;
+  const emDia = (plano: PlanoWithMeta) =>
+    plano.tarefas.filter((tarefa) => tarefaEmDia(tarefa, execucoes)).length;
+  const contagem = (plano: PlanoWithMeta) =>
+    `${emDia(plano)}/${plano.tarefas.length}`;
+  const totalAcoes = visiveis.reduce((soma, p) => soma + p.tarefas.length, 0);
+  const totalEmDia = visiveis.reduce((soma, p) => soma + emDia(p), 0);
+
   return (
     <AppShell>
-      <div className="space-y-5">
-        {metaId && (
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/metas">
-                <ArrowLeft className="h-4 w-4 mr-1.5" />
-                Voltar para Metas
-              </Link>
-            </Button>
-            <Button size="sm" variant="ghost" asChild>
-              <Link to="/planos">
-                <X className="h-4 w-4 mr-1.5" />
-                Ver todos os planos
-              </Link>
-            </Button>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-2xl font-bold">
+      <div className="performance-page calendario-premium space-y-4">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <div className="calendario-mono text-[11px] uppercase tracking-[0.14em] text-[#4A4A50]">
+              {visiveis.length} {visiveis.length === 1 ? "plano" : "planos"} ·{" "}
+              {totalEmDia} de {totalAcoes} ações em dia
+            </div>
+            <h1 className="calendario-title mt-1 text-[22px] leading-tight sm:text-[24px]">
               {metaId
                 ? `Tarefas da meta${nomeMeta ? `: ${nomeMeta}` : ""}`
                 : "Planos de Ação"}
             </h1>
-            <p className="text-sm text-muted-foreground">
-              {visiveis.length} {visiveis.length === 1 ? "plano" : "planos"} ·{" "}
-              {tarefas.concluidas} de {tarefas.total}{" "}
-              {tarefas.total === 1 ? "tarefa concluída" : "tarefas concluídas"}
-            </p>
             {metaArquivada && (
-              <p className="mt-2 inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
-                Meta finalizada ou arquivada · tarefas guardadas para consulta
+              <p className="mt-1 text-[12px] text-[#55555C]">
+                Meta finalizada ou arquivada. Tarefas guardadas para consulta.
               </p>
             )}
           </div>
-          {!metaArquivada && (
-            <Button
-              onClick={() => setNovoOpen(true)}
-              style={{ backgroundColor: "var(--color-blue)", color: "white" }}
-              className="hover:opacity-90"
-            >
-              <Plus className="h-4 w-4 mr-1.5" />
-              {metaId ? "Novo plano desta meta" : "Novo plano"}
-            </Button>
-          )}
-        </div>
+          <div className="flex flex-wrap gap-2">
+            {metaId && (
+              <>
+                <Button variant="outline" className={BOTAO} asChild>
+                  <Link to="/metas">
+                    <ArrowLeft className="mr-1.5 h-4 w-4" />
+                    Voltar para Metas
+                  </Link>
+                </Button>
+                <Button variant="outline" className={BOTAO} asChild>
+                  <Link to="/planos">Ver todos os planos</Link>
+                </Button>
+              </>
+            )}
+            {!metaArquivada && (
+              <Button
+                onClick={() => setNovoOpen(true)}
+                className="calendario-primary h-11 rounded-[10px] px-3 text-[12px] font-bold sm:h-9"
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                {metaId ? "Novo plano desta meta" : "Novo plano"}
+              </Button>
+            )}
+          </div>
+        </header>
 
         {isLoading ? (
-          <div className="grid md:grid-cols-2 gap-3">
-            <Skeleton className="h-48 w-full" />
-            <Skeleton className="h-48 w-full" />
-          </div>
+          <Skeleton className="h-72 w-full rounded-[20px]" />
         ) : isError ? (
-          <div className="metasia-card p-8 text-center space-y-3">
-            <p className="text-sm text-muted-foreground">Não foi possível carregar os planos.</p>
-            <Button variant="outline" onClick={() => refetch()}>
+          <div className="calendario-card space-y-3 p-8 text-center">
+            <p className="text-[12px] text-[#55555C]">
+              Não foi possível carregar os planos.
+            </p>
+            <Button variant="outline" className={BOTAO} onClick={() => refetch()}>
               Tentar novamente
             </Button>
           </div>
-        ) : visiveis.length === 0 ? (
+        ) : !escolhido ? (
           <EmptyState
             filtrado={!!metaId}
             arquivada={!!metaArquivada}
@@ -108,10 +124,70 @@ export default function PlanosPage() {
             onNovo={() => setNovoOpen(true)}
           />
         ) : (
-          <div className="grid md:grid-cols-2 gap-3 items-start">
-            {visiveis.map((p) => (
-              <PlanoCard key={p.id} plano={p} />
-            ))}
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+            {/* No celular a lista inteira empurraria as ações para longe. */}
+            <label className="block text-[12px] font-bold lg:hidden">
+              Escolha o plano
+              <select
+                value={escolhido.id}
+                onChange={(event) => setEscolhidoId(event.target.value)}
+                className="mt-1 h-11 w-full rounded-[10px] border border-[rgba(20,20,24,0.16)] bg-white px-3 text-[13px] font-semibold"
+              >
+                {grupos.map((grupo) => (
+                  <optgroup key={grupo.nome} label={grupo.nome}>
+                    {grupo.planos.map((plano) => (
+                      <option key={plano.id} value={plano.id}>
+                        {plano.titulo} ({contagem(plano)})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+
+            <nav
+              aria-label="Planos"
+              className="hidden w-[250px] shrink-0 space-y-3 lg:block"
+            >
+              {grupos.map((grupo) => (
+                <div key={grupo.nome}>
+                  <h2 className="calendario-mono mb-1.5 text-[11px] uppercase tracking-[0.14em] text-[#55555C]">
+                    {grupo.nome}
+                  </h2>
+                  <ul className="space-y-1">
+                    {grupo.planos.map((plano) => {
+                      const ativo = plano.id === escolhido.id;
+                      return (
+                        <li key={plano.id}>
+                          <button
+                            type="button"
+                            aria-current={ativo ? "true" : undefined}
+                            onClick={() => setEscolhidoId(plano.id)}
+                            className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-[10px] border px-3 py-2 text-left text-[12px] font-bold leading-snug ${
+                              ativo
+                                ? "border-transparent bg-[#7A5C4D] text-white"
+                                : "border-[rgba(20,20,24,0.09)] bg-white text-[#1C1C1E] hover:bg-[#F7ECE5]"
+                            }`}
+                          >
+                            <span>{plano.titulo}</span>
+                            <span
+                              className="calendario-mono shrink-0 text-[11px] font-normal"
+                              title="Ações em dia"
+                            >
+                              {contagem(plano)}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+
+            <div className="min-w-0 flex-1">
+              <PlanoCard key={escolhido.id} plano={escolhido} />
+            </div>
           </div>
         )}
       </div>

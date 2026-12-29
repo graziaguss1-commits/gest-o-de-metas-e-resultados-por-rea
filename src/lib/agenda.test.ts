@@ -122,6 +122,10 @@ describe("recorrências da agenda", () => {
       dataCorrespondeRecorrencia("semanal", new Date(2026, 7, 14), [4]),
     ).toBe(false);
     expect(labelMomentoRecorrencia("semanal", [4])).toBe("Toda quinta");
+    expect(labelMomentoRecorrencia("semanal", [7])).toBe("Todo domingo");
+    expect(
+      labelMomentoRecorrencia("mensal", null, { recorrencia_mensal: "dia_da_semana", semana_do_mes: 1, dia_semana_mensal: 6 }),
+    ).toBe("Todo primeiro sábado do mês");
   });
 
   it("permite uma rotina em vários dias da mesma semana", () => {

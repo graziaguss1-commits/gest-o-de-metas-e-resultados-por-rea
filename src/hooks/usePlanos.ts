@@ -782,7 +782,8 @@ export function useRegistrarExecucao() {
 }
 
 /**
- * Desfaz a conclusão de UM bloco: apaga a execução ligada àquele agendamento.
+ * Desfaz UM registro: a execução ligada a um bloco da agenda, ou uma execução
+ * específica quando ela foi registrada direto no plano.
  *
  * A meta de hábito é recalculada no fim, senão o cumprimento desmarcado
  * continuaria contando no resultado.
@@ -792,19 +793,19 @@ export function useDesfazerExecucao() {
   return useMutation({
     mutationFn: async ({
       tarefaId,
-      agendamentoId,
-    }: {
-      tarefaId: string;
-      agendamentoId: string;
-    }) => {
-      const { data: apagadas, error } = await supabase
-        .from("tarefa_execucoes")
-        .delete()
-        .eq("agendamento_id", agendamentoId)
-        .select("id");
+      ...alvo
+    }: { tarefaId: string } & (
+      | { agendamentoId: string }
+      | { execucaoId: string }
+    )) => {
+      const apagar = supabase.from("tarefa_execucoes").delete();
+      const { data: apagadas, error } = await ("execucaoId" in alvo
+        ? apagar.eq("id", alvo.execucaoId)
+        : apagar.eq("agendamento_id", alvo.agendamentoId)
+      ).select("id");
       if (error) throw error;
       // Sem permissão o banco não devolve erro, só não apaga nada.
-      if (!apagadas?.length) throw new Error("Não foi possível desmarcar este bloco.");
+      if (!apagadas?.length) throw new Error("Não foi possível desfazer este registro.");
       const { data: tarefa } = await supabase
         .from("plano_tarefas").select("plano_id").eq("id", tarefaId).maybeSingle();
       if (tarefa?.plano_id) await sincronizarEtapasDaMeta(await metaIdDoPlano(tarefa.plano_id));

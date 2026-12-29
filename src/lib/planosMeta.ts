@@ -48,3 +48,25 @@ export function rotuloMarcarRealizado(quantidadePlanejada: number | null | undef
     ? "Marcar +1 realizado"
     : "Marcar realizado";
 }
+
+const GRUPOS = ["Clínica", "Mentoria", "Vida pessoal", "Sem meta"] as const;
+
+/**
+ * Planos agrupados para a lista lateral: Clínica, Mentoria e, junto, todo o
+ * resto da vida. Sete áreas pessoais com um plano cada virariam sete títulos.
+ */
+export function gruposDePlanos<
+  T extends { titulo: string; meta?: { area?: string | null } | null },
+>(planos: T[]): { nome: string; planos: T[] }[] {
+  const grupoDe = (plano: T) => {
+    const area = plano.meta?.area;
+    if (!area) return "Sem meta";
+    return area === "Clínica" || area === "Mentoria" ? area : "Vida pessoal";
+  };
+  return GRUPOS.map((nome) => ({
+    nome,
+    planos: planos
+      .filter((plano) => grupoDe(plano) === nome)
+      .sort((a, b) => a.titulo.localeCompare(b.titulo, "pt-BR")),
+  })).filter((grupo) => grupo.planos.length > 0);
+}

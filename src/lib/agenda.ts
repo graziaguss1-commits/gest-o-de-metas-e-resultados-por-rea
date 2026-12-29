@@ -429,7 +429,11 @@ export function labelMomentoRecorrencia(
     if (mensalPorDiaDaSemana(mensal)) {
       const ordinal = ORDINAIS_MES[mensal!.semana_do_mes!];
       const nome = NOMES_DIA[mensal!.dia_semana_mensal!];
-      return ordinal && nome ? `Toda ${ordinal} ${nome} do mês` : null;
+      if (!ordinal || !nome) return null;
+      // Sábado e domingo são masculinos: "todo primeiro domingo".
+      return mensal!.dia_semana_mensal! >= 6
+        ? `Todo ${ordinal.replace(/a$/, "o")} ${nome} do mês`
+        : `Toda ${ordinal} ${nome} do mês`;
     }
     const dia = diaMesRecorrencia(dias);
     if (!dia) return null;
@@ -442,7 +446,9 @@ export function labelMomentoRecorrencia(
       .sort((a, b) => a - b);
     if (diasValidos.length === 1) {
       const dia = DIAS_SEMANA.find((item) => item.valor === diasValidos[0]);
-      return dia ? `Toda ${dia.longo.toLowerCase()}` : null;
+      return dia
+        ? `${dia.valor >= 6 ? "Todo" : "Toda"} ${dia.longo.toLowerCase()}`
+        : null;
     }
     const rotulo = labelDiasSemana(diasValidos);
     return rotulo ? `Toda semana: ${rotulo}` : null;
