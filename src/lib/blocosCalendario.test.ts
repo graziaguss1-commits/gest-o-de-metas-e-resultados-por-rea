@@ -3,6 +3,7 @@ import {
   avisoDeExcesso,
   blocosDoDia,
   choquesDoDia,
+  distribuirColunas,
   nomeDoBloco,
   textoDoChoque,
 } from "./blocosCalendario";
@@ -76,10 +77,13 @@ describe("nomeDoBloco", () => {
   });
   it("tarefa sozinha ganha nome curto só quando o assunto é conhecido", () => {
     expect(nomeDoBloco([t("Treinar e enviar foto", "06:00", "07:00")], "06:00", "07:00")).toBe("Treino");
-    expect(nomeDoBloco([t("Beber água", "16:00", "16:05")], "16:00", "16:05")).toBe("Beber água");
+    expect(nomeDoBloco([t("Escolher fruta", "16:00", "16:05")], "16:00", "16:05")).toBe("Escolher fruta");
   });
   it("mensagem depois do almoço não é almoço", () => {
     expect(nomeDoBloco([t("Janela de WhatsApp depois do almoço", "14:40", "15:00")], "14:40", "15:00")).toBe("Mensagens");
+  });
+  it("assunto de poucos minutos não esconde o resto do bloco", () => {
+    expect(nomeDoBloco([t("Beber água", "16:00", "16:05", "A"), t("Organizar armário", "16:00", "16:30", "B")], "16:00", "16:35")).toBe("Bloco das 16h às 16h35");
   });
   it("treinar a equipe não é treino", () => {
     expect(nomeDoBloco([t("Treinar a equipe nas objeções", "10:00", "11:00"), t("Outra", "10:00", "10:10")], "10:00", "11:10")).toBe("Plano");
@@ -102,5 +106,14 @@ describe("avisoDeExcesso", () => {
   it("avisa quando não cabe e cala quando cabe", () => {
     expect(avisoDeExcesso({ inicio: "09:00", fim: "10:00", minutos: 90, itens: [1, 2] })).toBe("São 2 tarefas somando 1h30 em 1h.");
     expect(avisoDeExcesso({ inicio: "09:00", fim: "10:00", minutos: 60, itens: [1, 2] })).toBeNull();
+  });
+});
+
+describe("distribuirColunas", () => {
+  const pos = (minInicio: number, minFim: number) => ({ minInicio, minFim, coluna: 0, colunas: 1 });
+  it("põe lado a lado só quem se sobrepõe", () => {
+    const [a, b, c] = distribuirColunas([pos(900, 1020), pos(960, 965), pos(1020, 1050)]);
+    expect([a.coluna, a.colunas, b.coluna, b.colunas]).toEqual([0, 2, 1, 2]);
+    expect(c.colunas).toBe(1);
   });
 });

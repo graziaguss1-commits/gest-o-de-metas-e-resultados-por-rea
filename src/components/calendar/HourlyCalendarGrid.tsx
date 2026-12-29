@@ -10,7 +10,9 @@ import {
   avisoDeExcesso,
   blocosDoDia,
   choquesDoDia,
+  distribuirColunas,
   textoDoChoque,
+  type PosicaoNaGrade,
   type TarefaDoBloco,
 } from "@/lib/blocosCalendario";
 import {
@@ -30,13 +32,7 @@ const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 type Tipo = "tarefas" | "compromisso" | "google";
-type BlocoGrade = BlocoSelecionado & {
-  tipo: Tipo;
-  minInicio: number;
-  minFim: number;
-  coluna: number;
-  colunas: number;
-};
+type BlocoGrade = BlocoSelecionado & PosicaoNaGrade & { tipo: Tipo };
 
 type TarefaGrade = TarefaDoBloco & {
   kind: "plano" | "avulsa";
@@ -75,35 +71,6 @@ type Props = {
    *  e a chave dela (serie + data original) nao cabe num id so. */
   onToggleCommitment: (compromisso: Compromisso, concluido: boolean) => void;
 };
-
-/** Blocos que dividem espaço na tela ficam lado a lado, nunca um sobre o outro. */
-function distribuirColunas(blocos: BlocoGrade[]): BlocoGrade[] {
-  const fimVisual = (b: BlocoGrade) => Math.max(b.minFim, b.minInicio + 30);
-  const ordenados = [...blocos].sort(
-    (a, b) => a.minInicio - b.minInicio || b.minFim - a.minFim,
-  );
-  let grupo: BlocoGrade[] = [];
-  let fimDoGrupo = -1;
-  const fechar = () => {
-    const fins: number[] = [];
-    grupo.forEach((bloco) => {
-      let coluna = fins.findIndex((fim) => fim <= bloco.minInicio);
-      if (coluna < 0) coluna = fins.length;
-      fins[coluna] = fimVisual(bloco);
-      bloco.coluna = coluna;
-    });
-    grupo.forEach((bloco) => (bloco.colunas = fins.length));
-    grupo = [];
-  };
-  ordenados.forEach((bloco) => {
-    if (grupo.length && bloco.minInicio >= fimDoGrupo) fechar();
-    if (!grupo.length) fimDoGrupo = -1;
-    grupo.push(bloco);
-    fimDoGrupo = Math.max(fimDoGrupo, fimVisual(bloco));
-  });
-  fechar();
-  return ordenados;
-}
 
 /**
  * Calendário em blocos: as tarefas da mesma hora viram um bloco só, com nome,
@@ -446,7 +413,7 @@ export function HourlyCalendarGrid({
                       }}
                     >
                       <span
-                        className={`w-full truncate text-[12px] font-bold leading-tight ${tudoFeito ? "line-through opacity-70" : ""}`}
+                        className={`w-full text-[12px] font-bold leading-tight ${alto ? "line-clamp-2 shrink-0" : "truncate"} ${tudoFeito ? "line-through opacity-70" : ""}`}
                       >
                         {bloco.titulo}
                       </span>

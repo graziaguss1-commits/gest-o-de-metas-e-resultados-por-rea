@@ -16,6 +16,34 @@ export const OBSERVACAO_OCORRENCIA_CANCELADA = "Ocorrência cancelada";
 export const OBSERVACAO_OCORRENCIA_DUPLICADA_ARQUIVADA =
   "Ocorrência duplicada arquivada";
 
+/** Das tarefas pedidas, quais têm algum bloco de `desde` em diante. */
+export function useTarefasComHorario(tarefaIds: string[], desde: string) {
+  const ids = [...tarefaIds].sort();
+  return useQuery({
+    queryKey: [...KEY, "com-horario", desde, ids.join(",")],
+    queryFn: async (): Promise<Set<string>> => {
+      if (!ids.length) return new Set();
+      const { data, error } = await supabase
+        .from("tarefa_agendamentos")
+        .select("tarefa_id, observacao")
+        .in("tarefa_id", ids)
+        .gte("data", desde);
+      if (error) throw error;
+      return new Set(
+        (data ?? [])
+          .filter(
+            (item) =>
+              item.observacao !== OBSERVACAO_OCORRENCIA_CANCELADA &&
+              !item.observacao?.startsWith(
+                OBSERVACAO_OCORRENCIA_DUPLICADA_ARQUIVADA,
+              ),
+          )
+          .map((item) => item.tarefa_id),
+      );
+    },
+  });
+}
+
 /**
  * Ocorrências agendadas. Buscamos apenas a janela visível (semana atual +
  * margem), evitando materializar recorrências infinitas.
