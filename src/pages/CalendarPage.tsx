@@ -36,11 +36,13 @@ import {
   useRemarcarDaquiEmDiante,
 } from "@/hooks/useCompromissos";
 import {
+  actionScore,
   useActions,
   useScheduleAction,
   useToggleAction,
   type ActionItem,
 } from "@/hooks/useActions";
+import { useFaltaAgendar } from "@/hooks/useFaltaAgendar";
 import { NovoCompromissoModal } from "@/components/calendar/NovoCompromissoModal";
 import { HourlyCalendarGrid } from "@/components/calendar/HourlyCalendarGrid";
 import {
@@ -51,10 +53,9 @@ import { NovoPlanoModal } from "@/components/planos/NovoPlanoModal";
 import { AgendarAcaoModal } from "@/components/planos/AgendarAcaoModal";
 import { AgendarAcaoAvulsaModal } from "@/components/actions/AgendarAcaoAvulsaModal";
 import {
-  configuracaoRecorrenciaCompleta,
-  diasRecorrenciaPersistida,
   execucoesEsperadasNaSemana,
   formatCronometro,
+  formatDuracao,
   formatTotalHoras,
   hhmm,
   horarioEmMinutos,
@@ -229,16 +230,6 @@ export default function CalendarPage() {
       }, new Map<string, number>()),
     [agendamentosDaSemana],
   );
-  const temRotinaAutomaticaAtiva = (task: CalendarTask) =>
-    configuracaoRecorrenciaCompleta(
-      task.frequencia,
-      task.duracao_minutos,
-      task.horario_preferencial,
-      diasRecorrenciaPersistida(task.frequencia, task.dias_semana),
-    ) &&
-    ["diaria", "semanal", "mensal"].includes(task.frequencia) &&
-    (!task.data_inicio || task.data_inicio <= fimSemana) &&
-    (!task.data_fim || task.data_fim >= inicioSemana);
   const progressoAgenda = (task: Tarefa, dataReferencia?: string) => {
     const inicio = dataReferencia
       ? startOfWeek(new Date(`${dataReferencia}T12:00:00`))
@@ -263,14 +254,34 @@ export default function CalendarPage() {
       faltam: Math.max(0, necessarias - agendadas),
     };
   };
-  const availableToSchedule = tasks.filter((task) => {
-    const progresso = progressoAgenda(task);
-    return (
-      !task.concluida &&
-      progresso.faltam > 0 &&
-      (!temRotinaAutomaticaAtiva(task) || progresso.agendadas > 0)
-    );
-  });
+  const paraAgendar = useMemo(
+    () => [
+      ...tasks
+        .filter((task) => !task.concluida)
+        .map((task) => {
+          const impacto = Number(task.impacto ?? 5);
+          const esforco = Number(task.esforco ?? 5);
+          return {
+            ...task,
+            origem: "plano" as const,
+            impacto,
+            esforco,
+            priorityScore: actionScore({ impacto, esforco }),
+            tarefa: task,
+          };
+        }),
+      ...actions
+        .filter((action) => !action.concluida)
+        .map((action) => ({
+          ...action,
+          origem: "avulsa" as const,
+          priorityScore: actionScore(action),
+          action,
+        })),
+    ],
+    [tasks, actions],
+  );
+  const semHorario = useFaltaAgendar(paraAgendar) ?? [];
   const scheduledStandalone = actions.filter((action) =>
     Boolean(
       action.data_agendada &&
@@ -279,11 +290,6 @@ export default function CalendarPage() {
       action.data_agendada >= inicioSemana &&
       action.data_agendada <= fimSemana,
     ),
-  );
-  const standaloneToSchedule = actions.filter(
-    (action) =>
-      !action.concluida &&
-      (!action.data_agendada || !action.hora_inicio || !action.duracao_minutos),
   );
   const overdue = tasks.filter(
     (task) => !task.concluida && task.prazo && task.prazo < iso(new Date()),
@@ -362,16 +368,6 @@ export default function CalendarPage() {
     const compromisso = compromissos.find((item) => item.id === compromissoId);
     if (compromisso) setEventoSelecionado({ tipo: "compromisso", compromisso });
   };
-  const dataSugeridaParaTarefa = (taskId: string) => {
-    const blocos = agendamentosDaSemana.filter(
-      (item) => item.tarefa_id === taskId,
-    );
-    if (blocos.length === 0) return inicioSemana;
-    const ultimaData = blocos[blocos.length - 1].data;
-    const proxima = iso(addDays(new Date(`${ultimaData}T12:00:00`), 1));
-    return proxima <= fimSemana ? proxima : ultimaData;
-  };
-
   const desmarcarAgendamento = async (agendamentoId: string) => {
     const agendamento = agendamentos.find((item) => item.id === agendamentoId);
     if (!agendamento) return;
@@ -621,74 +617,49 @@ export default function CalendarPage() {
         />
         )}
 
-        {(availableToSchedule.length > 0 ||
-          standaloneToSchedule.length > 0) && (
+        {semHorario.length > 0 && (
           <section className="calendario-card p-4">
             <h2 className="calendario-title text-[17px] leading-tight">
-              Pendências para agendar nesta semana
+              Falta agendar ({semHorario.length})
             </h2>
             <p className="text-[11px] text-muted-foreground">
-              Aqui aparecem ações de planos e prioridades avulsas que ainda não
-              têm um bloco protegido.
+              Só o que ainda não tem dia e hora. Prazo mais próximo primeiro.
             </p>
             <div className="mt-3 grid gap-2 md:grid-cols-2">
-              {availableToSchedule.slice(0, 8).map((t) => {
-                const progresso = progressoAgenda(t);
-                return (
-                  <div
-                    key={t.id}
-                    className="calendario-card-soft flex items-center justify-between gap-2 p-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-[12px] font-semibold leading-snug">
-                        {t.descricao}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {t.plano} ·{" "}
-                        {t.duracao_minutos
-                          ? `${t.duracao_minutos} min por execução`
-                          : "sem duração estimada"}
-                      </div>
-                      <div className="mt-1 text-[11px] font-semibold text-[#76574A]">
-                        {progresso.agendadas} de {progresso.necessarias}{" "}
-                        agendadas · faltam {progresso.faltam}
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="shrink-0 text-[11px]"
-                      onClick={() =>
-                        setAgendar({
-                          tarefa: t,
-                          data: dataSugeridaParaTarefa(t.id),
-                        })
-                      }
-                    >
-                      <CalendarClock className="mr-1 h-3.5 w-3.5" />
-                      Agendar próxima
-                    </Button>
-                  </div>
-                );
-              })}
-              {standaloneToSchedule.slice(0, 8).map((action) => (
+              {semHorario.map((item) => (
                 <div
-                  key={action.id}
+                  key={`${item.origem}-${item.id}`}
                   className="calendario-card-soft flex items-center justify-between gap-2 p-3"
                 >
                   <div className="min-w-0">
                     <div className="text-[12px] font-semibold leading-snug">
-                      {action.descricao}
+                      {item.descricao}
                     </div>
                     <div className="text-[11px] text-muted-foreground">
-                      Ação avulsa · {action.area}
+                      {item.origem === "plano" ? item.plano : "Ação avulsa"} ·{" "}
+                      {item.duracao_minutos
+                        ? formatDuracao(item.duracao_minutos)
+                        : "sem duração estimada"}
+                      {item.prazo &&
+                        ` · prazo ${new Date(`${item.prazo}T12:00:00`).toLocaleDateString("pt-BR")}`}
                     </div>
                   </div>
                   <Button
                     size="sm"
                     variant="outline"
                     className="shrink-0 text-[11px]"
-                    onClick={() => setAgendarAvulsa(action)}
+                    onClick={() => {
+                      if (item.origem === "avulsa") {
+                        setAgendarAvulsa(item.action);
+                        return;
+                      }
+                      const hoje = iso(new Date());
+                      const visivel = iso(days[0]);
+                      setAgendar({
+                        tarefa: item.tarefa,
+                        data: visivel > hoje ? visivel : hoje,
+                      });
+                    }}
                   >
                     <CalendarClock className="mr-1 h-3.5 w-3.5" />
                     Agendar

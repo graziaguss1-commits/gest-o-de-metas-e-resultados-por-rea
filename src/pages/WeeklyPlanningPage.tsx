@@ -13,7 +13,7 @@ import {
   Sparkles,
   Target,
 } from "lucide-react";
-import { faltaAgendar } from "@/lib/faltaAgendar";
+import { useFaltaAgendar } from "@/hooks/useFaltaAgendar";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,7 +33,6 @@ import {
 } from "@/hooks/useActions";
 import {
   useAgendamentos,
-  useTarefasComHorario,
   useMaterializarRecorrencias,
 } from "@/hooks/useAgendamentos";
 import {
@@ -314,24 +313,8 @@ export default function WeeklyPlanningPage() {
     );
   }, [planos, actions, user?.id]);
 
-  const hojeISO = isoLocal(new Date());
-  // Primeiro sem olhar a agenda: rotina completa já sai aqui, e a consulta
-  // fica só com as poucas que podem mesmo estar sem horário.
-  const candidatas = useMemo(
-    () => faltaAgendar(tasks, new Set(), hojeISO),
-    [tasks, hojeISO],
-  );
-  const { data: tarefasComHorario } = useTarefasComHorario(
-    candidatas.filter((t) => t.origem === "plano").map((t) => t.id),
-    hojeISO,
-  );
-  const semHorario = useMemo(
-    () =>
-      tarefasComHorario
-        ? faltaAgendar(candidatas, tarefasComHorario, hojeISO)
-        : [],
-    [candidatas, tarefasComHorario, hojeISO],
-  );
+  const listaSemHorario = useFaltaAgendar(tasks);
+  const semHorario = listaSemHorario ?? [];
   const [verTodasSemHorario, setVerTodasSemHorario] = useState(false);
 
   /**
@@ -983,7 +966,7 @@ export default function WeeklyPlanningPage() {
               </div>
             </section>
 
-            {tarefasComHorario && tasks.length > 0 && (
+            {listaSemHorario && tasks.length > 0 && (
               <section>
                 <h2 className="semana-title text-[17px] leading-tight">
                   Falta agendar{semHorario.length > 0 && ` (${semHorario.length})`}
